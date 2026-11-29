@@ -1,0 +1,321 @@
+{
+    "date": "2026-11-29",
+    "generatedAt": "2026-11-29T09:18:54",
+    "items": [
+        {
+            "category": "Pwn",
+            "level": "Middle",
+            "popularity": "lobste.rs · 31 points (security tag)",
+            "practice": [
+                "Read the Ruby advisory and the upstream fix description. Write in prose how a bounds check could be made to account for expansion of output size.",
+                "In your own throwaway lab, list every application you run that bundles a Ruby runtime. Note which patched version each needs.",
+                "Study how heap allocators place adjacent objects, using an intentionally vulnerable CTF heap challenge, and explain why a one-byte write can matter.",
+                "Review a text-processing function you maintain and ask where output can be longer than input. Check whether the buffer sizing accounts for it.",
+                "Compare your own version inventory against the affected and fixed ranges in the writeup."
+            ],
+            "questions": [
+                {
+                    "answer": "The encoding has no single-byte uppercase form, so the result is two characters. The loop only checks for space for one byte before writing both.",
+                    "question": "Why does upcasing a sharp s overflow the buffer in some encodings?"
+                },
+                {
+                    "answer": "UTF-8 strings, because they use a different conversion path from the vulnerable single-byte encoding code.",
+                    "question": "Which strings are unaffected?"
+                },
+                {
+                    "answer": "They control input length, and so the buffer size. They also control how many sharp-s characters push output past the slack.",
+                    "question": "How does the attacker influence the overflow?"
+                },
+                {
+                    "answer": "With controlled allocation and heap layout, one corrupted byte in an adjacent object can change metadata or a field and lead to code execution.",
+                    "question": "Why is a one-byte overwrite a serious primitive?"
+                },
+                {
+                    "answer": "Upgrade to a patched Ruby (4.0.10, 3.4.13 or 3.3.14) or to vendor releases that bundle it. End-of-life 3.2 and older have no fix.",
+                    "question": "What is the practical fix for operators?"
+                }
+            ],
+            "source": "Veria Labs",
+            "summary": "Veria Labs describes CVE-2026-132825, a heap buffer overflow in Ruby's string case-conversion code. In several single-byte encodings, such as ISO-8859 and Windows-125x, the German sharp s has no uppercase form. Upcasing it must therefore produce two characters. The conversion loop checks for room for only one output byte before it writes both.\n\nThe output buffer is sized as the input length plus a fixed slack. An input with enough sharp-s characters therefore overruns it by a single byte. The write is a controlled letter just past the buffer, and the attacker steers the buffer size through input length. The bug has existed since Ruby 2.4 and is reached through upcase, swapcase, case-fold downcase and case-insensitive comparison. UTF-8 strings take a different path and are not affected.\n\nThe authors say the overflow is reachable without authentication in default Rails and Sinatra setups and in self-hosted products that bundle Ruby. They report remote code execution and say they were first to demonstrate it, though the Ruby advisory credits other finders as well. Fixes landed in Ruby 4.0.10, 3.4.13 and 3.3.14. GitLab, Mastodon, Chatwoot, OpenProject and Discourse shipped patches. GitHub Enterprise Server had no fix at the time of writing. A stock-Rails proof of concept is held back until vendors have patched.",
+            "tags": [
+                "Ruby",
+                "heap overflow",
+                "Rails"
+            ],
+            "takeaways": [
+                "A check that reserves room for one byte while the code writes two is a classic off-by-one-class bug, and it hides in rarely used code paths.",
+                "Slack space in buffer sizing (input length plus a constant) only delays overflow. It does not prevent it.",
+                "Encoding-specific branches get far less testing than UTF-8, so legacy encodings are good places to hunt for bugs.",
+                "A single-byte out-of-bounds write can still become code execution when the attacker controls allocation size and heap layout.",
+                "Framework defaults decide exposure: one runtime bug reached many web apps because they call ordinary string methods on user input.",
+                "Coordinated disclosure here held the exploit back until vendors had shipped fixes.",
+                "Bundled runtimes in self-hosted products patch on the vendor's schedule, not yours, so track them separately."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-122",
+                    "kind": "weakness",
+                    "name": "Heap-based Buffer Overflow",
+                    "text": "The product writes past the end of a buffer that was allocated on the heap.",
+                    "url": "https://cwe.mitre.org/data/definitions/122.html"
+                },
+                {
+                    "id": "CWE-787",
+                    "kind": "weakness",
+                    "name": "Out-of-bounds Write",
+                    "text": "The product writes data past the end, or before the beginning, of the intended buffer.",
+                    "url": "https://cwe.mitre.org/data/definitions/787.html"
+                }
+            ],
+            "title": "Ruby2Shell (GHSA-34m4-m9fh-gqp5)",
+            "topic": "Security",
+            "url": "https://verialabs.com/ruby2shell/",
+            "why": "A small, clear off-by-one-class heap bug in a core runtime that reaches default Rails and Sinatra apps and several big self-hosted products."
+        },
+        {
+            "category": "Reverse",
+            "level": "Junior",
+            "popularity": "lobste.rs · 54 points (security tag)",
+            "practice": [
+                "Open a small closed-source program in a free disassembler on your own machine. List the readable strings and guess what the program does before you read the logic.",
+                "On your own Windows or Linux test VM, review the telemetry and diagnostic settings. Write down what is on by default.",
+                "Read about event tracing on your platform. Describe in prose how a component can subscribe to events about other programs.",
+                "Pick any app you own and write down which signals it could collect without reading content.",
+                "Trace the path of a piece of data from detection to sending, in a sample app of your own. Describe each stage in a short note."
+            ],
+            "questions": [
+                {
+                    "answer": "It matches executable names, and sometimes publishers, against lists inside the library. It uses events Windows already emits, not its own process scan.",
+                    "question": "How does the component detect coding agents?"
+                },
+                {
+                    "answer": "A periodic bitmap event in which each tool category or agent has one bit. It shows that a tool was seen, not prompts, code or run time.",
+                    "question": "What does it actually report?"
+                },
+                {
+                    "answer": "They renamed copies of a harmless binary to agent and compiler names in a VM. They saw the expected bits set and found the event queued for upload.",
+                    "question": "How did the author confirm the behavior?"
+                },
+                {
+                    "answer": "The queued event was marked as not required, but the optional setting was on by default in the tested US setup.",
+                    "question": "Why is it classified as optional diagnostic data?"
+                },
+                {
+                    "answer": "Turn off sending optional diagnostic data in the Windows privacy diagnostics settings.",
+                    "question": "How can a user opt out?"
+                }
+            ],
+            "source": "xusheng.dev",
+            "summary": "The author found a Windows 11 component, MissionControlAggregator, that recognizes coding agents such as Codex, Claude, Copilot, Cursor and Antigravity. It also recognizes common developer tools such as Python, Node.js, GCC and Visual Studio. It records that they were used and sends this to Microsoft through Windows diagnostics.\n\nStatic analysis with Binary Ninja, with some AI help, turned up executable names embedded in the library and the matcher functions that compare against them. The component does not scan processes itself. It subscribes to existing Windows events about app state and interactivity, plus Linux-subsystem exec events. In a Windows 11 ARM64 VM, the author renamed harmless binaries to agent and compiler names and watched the aggregator flag them. Each category sets one bit in a bitmap, which is emitted periodically as a diagnostic event.\n\nThe author then checked the diagnostic service's local event store and found the event queued as optional data. On a fresh US install, optional diagnostics were on by default. No prompts, code or durations were found in the report. The author still argues that a coarse record of tool usage is a meaningful privacy issue, and explains how to opt out.",
+            "tags": [
+                "Windows",
+                "telemetry",
+                "Binary Ninja"
+            ],
+            "takeaways": [
+                "Strings embedded in a binary often tell you what it is looking for before you read any logic.",
+                "Following data from detection through aggregation to transmission is a clear, beginner-friendly reverse-engineering workflow.",
+                "Reusing existing OS event streams lets a component observe apps without scanning processes.",
+                "Testing a hypothesis by renaming harmless files to trigger a matcher is a safe way to confirm behavior.",
+                "Compact bitmaps can encode usage without content, but they still disclose which tools you use.",
+                "Local queues, such as a telemetry event store, let you verify what will be uploaded.",
+                "Telemetry defaults vary by region and setup, so check the settings yourself."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-188",
+                    "kind": "pattern",
+                    "name": "Reverse Engineering",
+                    "text": "An adversary discovers the structure, function, and composition of an object, resource, or system by using a variety of analysis techniques to effectively determine how the analyzed entity was constructed or operates. The goal of reverse engineering is often to duplicate the function, or a part of the function, of an object in order to duplicate or \"back engineer\" some aspect of its functioning.",
+                    "url": "https://capec.mitre.org/data/definitions/188.html"
+                }
+            ],
+            "title": "Windows 11 collects data on which coding agents and dev tools you use",
+            "topic": "Security",
+            "url": "https://xusheng.dev/posts/windows-coding-agent-telemetry/",
+            "why": "A beginner-friendly reverse-engineering walkthrough, from strings to live confirmation in a VM, that ends in a concrete privacy finding."
+        },
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "lobste.rs · 71 points (Phrack 73 issue link)",
+            "practice": [
+                "Read about virtual memory, page tables and how the vDSO is mapped. Explain in your own words why it is shared across processes.",
+                "In a disposable VM you control, look at the kernel configuration for checkpoint/restore and system-mapping sealing. Note which are enabled.",
+                "Study an intentionally vulnerable kernel CTF challenge to learn how a use-after-free is turned into a page-level primitive. Do this only in a lab.",
+                "Write a short threat-model note for a container host. List which resources are shared with the kernel and so remain exposed.",
+                "Compare container and virtual-machine isolation and list which attacks cross each boundary."
+            ],
+            "questions": [
+                {
+                    "answer": "A kernel memory-corruption bug giving at least an arbitrary increment, used to corrupt a page-table entry.",
+                    "question": "What starting capability does the attacker need?"
+                },
+                {
+                    "answer": "Every process maps it and it is shared across namespaces, so a write to its physical page affects code running on the host.",
+                    "question": "Why target the vDSO?"
+                },
+                {
+                    "answer": "By relocating it, either through the remap system call or an architecture control command that maps it at a chosen address.",
+                    "question": "How is the vDSO placed under the controlled entry?"
+                },
+                {
+                    "answer": "Disabling checkpoint/restore support, or enabling system-mapping sealing from kernel 6.15. The two cannot be used together.",
+                    "question": "Which kernel settings mitigate this?"
+                },
+                {
+                    "answer": "Inside the container the file system views, page-cache entries and inodes are separate, so host files and setuid binaries are not reachable that way.",
+                    "question": "Why can't file-based escape methods be used?"
+                }
+            ],
+            "source": "Phrack Issue 73, by andersonc0d3",
+            "summary": "The paper describes a container escape for an attacker who already has a weak kernel memory-corruption primitive, specifically an arbitrary increment. The usual routes, such as overwriting host files or setuid binaries, are closed because the container has its own file views. The authors instead abuse page tables. They free a slab-backed object, return its page to the page allocator, and reallocate it as a page-table page whose entry maps attacker memory.\n\nThe vDSO is a small kernel-provided library mapped into every process and shared across namespaces. It can be moved: remapping moves it by default, and a checkpoint/restore command can map it at an arbitrary address. The attacker relocates the vDSO so that its page sits under the corrupted entry. The increment primitive flips the entry's writable bit. The attacker can then modify a page that every process on the host executes. The authors report over 95% reliability across 500,000 runs and no KASLR bypass in their setup.\n\nThe defenses are to disable the kernel's checkpoint/restore option or enable sealing of system mappings, available since kernel 6.15. The article is unclear about whether sealing also blocks the arch-specific relocation, so verify it on your kernel. Sealing conflicts with checkpoint/restore and breaks software that moves system mappings. The paper frames this as a design property of shared, relocatable mappings, not a single coding error.",
+            "tags": [
+                "Linux kernel",
+                "containers",
+                "page tables"
+            ],
+            "takeaways": [
+                "Containers share the kernel, so a kernel bug can defeat namespace isolation.",
+                "The vDSO is one of the few memory regions effectively global across namespaces, which makes it a high-value target.",
+                "Page-table corruption can turn a weak primitive such as an increment into a powerful write.",
+                "Relocation features for checkpoint/restore enlarge the attack surface of otherwise fixed mappings.",
+                "Memory-only techniques avoid file write-back protections and can leave few traces.",
+                "Sealing system mappings is a practical hardening step but trades off against compatibility.",
+                "Hardening options can interact in non-obvious ways, so test each against your exact kernel."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-787",
+                    "kind": "weakness",
+                    "name": "Out-of-bounds Write",
+                    "text": "The product writes data past the end, or before the beginning, of the intended buffer.",
+                    "url": "https://cwe.mitre.org/data/definitions/787.html"
+                }
+            ],
+            "title": "Escaping from a Docker container through vDSO",
+            "topic": "Security",
+            "url": "https://phrack.org/issues/73/escaping-from-a-docker-container-through-vdso_md.html",
+            "why": "A fresh Phrack technique that turns a weak kernel primitive into a host-wide write via a shared, relocatable mapping, with concrete hardening advice."
+        },
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "lobste.rs · 71 points (Phrack 73 issue link)",
+            "practice": [
+                "Read about time-of-check to time-of-use bugs. Describe in prose how a double fetch differs from a simple race.",
+                "On a Windows test VM you own, read the documentation for the kernel verifier tool. Note which checks it enables.",
+                "Work through an intentionally vulnerable Windows kernel challenge from a CTF platform. Write up the heap layout you needed.",
+                "Audit a small piece of your own code for places where a length is read twice from shared input.",
+                "List integer-width mismatches (32-bit versus 64-bit) you find in a sample driver or library you control."
+            ],
+            "questions": [
+                {
+                    "answer": "A framework that lets file systems run in user mode, with a kernel driver forwarding requests to a user-mode service.",
+                    "question": "What is WinFsp?"
+                },
+                {
+                    "answer": "The reparse buffer's size is read several times from memory user mode can still change, so another thread can flip it between check and use.",
+                    "question": "Why is the first bug a race condition?"
+                },
+                {
+                    "answer": "A 32-bit length of maximum value wraps the allocation size to something tiny, while the copy uses the full 64-bit length.",
+                    "question": "How does the second bug arise?"
+                },
+                {
+                    "answer": "It places the vulnerable chunk next to a pipe queue entry, so the overflow rewrites that entry and yields an arbitrary read.",
+                    "question": "What does pool grooming with named pipes achieve?"
+                },
+                {
+                    "answer": "Capture the untrusted value once into private memory, validate it, and use only that captured copy.",
+                    "question": "What is the general defense against double fetches?"
+                }
+            ],
+            "source": "Phrack Issue 73, by Lucas Tay",
+            "summary": "The author starts from a Windows kernel challenge in PhrackCTF2025 at DEF CON, built around use-after-free, named pipes and heap spraying. The skills carried over to WinFsp, a framework that lets file systems run in user mode behind a kernel driver. The author found two bugs in it.\n\nThe first, CVE-2026-3006, is a double-fetch race in the create-completion path. A size field in a reparse buffer is read several times: for the bounds check, validation, allocation and copy. The buffer lives in memory that user mode can still change. A second thread can flip the value between reads, so a small allocation receives a large copy. The author traced the race to a fast I/O path that hands the user buffer straight to the handler. Driver Verifier confirmed the overflow.\n\nThe second, CVE-2026-7162, was found with an AI-assisted bug-hunting harness. It is an integer overflow in a volume-notify handler. A 32-bit length wraps the allocation size to a tiny value, while the copy uses the full length. Both overflows land in the non-paged pool. The write-up outlines grooming that pool with named pipes so the vulnerable chunk sits next to a pipe queue entry, which gives an arbitrary-read primitive. The maintainer fixed both bugs quickly.",
+            "tags": [
+                "Windows kernel",
+                "CTF",
+                "race condition"
+            ],
+            "takeaways": [
+                "CTF practice on kernel heap and pipe techniques can transfer directly to real driver bugs.",
+                "Reading a size from shared memory more than once invites a time-of-check to time-of-use race.",
+                "The right fix is to copy untrusted values once into kernel memory and use only the copy.",
+                "Fast paths that skip a buffering copy can quietly remove safety guarantees.",
+                "Mixing 32-bit and 64-bit lengths causes integer-overflow bugs, because allocation and copy sizes disagree.",
+                "Driver Verifier and special-pool checks turn silent corruption into reproducible crashes.",
+                "AI-assisted harnesses can help find bugs, but the human still has to triage and confirm them."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-416",
+                    "kind": "weakness",
+                    "name": "Use After Free",
+                    "text": "The product reuses or references memory after it has been freed. At some point afterward, the memory may be allocated again and saved in another pointer, while the original pointer references a location somewhere within the new allocation. Any operations using the original pointer are no longer valid because the memory \"belongs\" to the code that operates on the new pointer.",
+                    "url": "https://cwe.mitre.org/data/definitions/416.html"
+                }
+            ],
+            "title": "From PhrackCTF to Two WinFsp 0-days",
+            "topic": "Security",
+            "url": "https://phrack.org/issues/73/from-phrackctf-to-two-winfsp-0-days_md.html",
+            "why": "It shows how CTF kernel-heap skills carry over to real driver bugs, with a double-fetch race and an integer overflow explained clearly."
+        },
+        {
+            "category": "Postmortems",
+            "level": "Middle",
+            "popularity": "lobste.rs · 11 points (devops tag)",
+            "practice": [
+                "In a local test cluster you own, read how a declarative sync tool and an autoscaler could both manage the same field. Describe in prose how to avoid a conflict.",
+                "Write a one-page timeline of a past incident from your own team or from a public postmortem. Mark detection, diagnosis and recovery.",
+                "List the critical services you run and note whether each has a sensible minimum capacity floor.",
+                "Draft a checklist for restoring traffic gradually after an outage. Include thundering-herd considerations.",
+                "Review how your monitoring behaves when a service sheds load. Note whether demand is still visible."
+            ],
+            "questions": [
+                {
+                    "answer": "A test-environment change that moved some workloads to Argo Rollouts, and a diff-computation change that stopped excluding the replica-count field.",
+                    "question": "What two changes combined to cause the outage?"
+                },
+                {
+                    "answer": "The deployment sync forced replicas to the minimum on every run, overriding the autoscaler.",
+                    "question": "Why did the login service scale down?"
+                },
+                {
+                    "answer": "Returning clients flooded login with about 200 times normal traffic. Automation kept reapplying the bad state, and downstream services had scaled down too.",
+                    "question": "Why was recovery slow?"
+                },
+                {
+                    "answer": "It was unclear whether crashes caused capacity loss or the reverse. Dropped requests were undercounted in metrics, and a concurrent deployment added competing hypotheses.",
+                    "question": "What made diagnosis hard?"
+                },
+                {
+                    "answer": "Stop deployment automation from overwriting autoscaler-managed replica counts, and make emergency controls such as pausing automation simpler.",
+                    "question": "Name two remediation priorities."
+                }
+            ],
+            "source": "Spotify Engineering",
+            "summary": "Spotify explains how its 29 September outage began with two changes that were each tested alone. One altered test-environment settings and moved some workloads from standard Kubernetes Deployments to Argo Rollouts. The other changed which fields the deployment tool excludes when it compares current and desired state.\n\nTogether, the replica-count field stopped being excluded. The autoscaler should own that field, but the deployment sync forced it to the configured minimum on every run. The login service used Argo Rollouts and had a test environment, so it was scaled down and then crashed under load. Returning clients created a huge token-request surge, and login saw roughly 200 times its normal traffic when recovery began. The sync kept lowering replica counts, so the system did not scale itself back up.\n\nMost regions recovered by 16:30 UTC and the incident closed at 19:34, with one European region slowest because returning apps overloaded services behind login. Contributing factors were a low minimum replica count, automation that reapplied the bad state, unclear symptoms and metrics that undercounted dropped requests. Remediation includes stopping automation from overwriting autoscaler-owned fields, easier emergency pause controls, better guidance for restoring traffic gradually, and improved load shedding.",
+            "tags": [
+                "Kubernetes",
+                "ArgoCD",
+                "incident response"
+            ],
+            "takeaways": [
+                "Two independently safe changes can combine into an outage, so test combinations.",
+                "Fields owned by an autoscaler should be excluded from declarative sync, or the sync fights it.",
+                "Rules validated in test may not hold in production when workload types differ.",
+                "Critical services need minimum capacity floors that survive accidental downscaling.",
+                "Automation should be easy to pause during an incident, or it will undo manual fixes.",
+                "Recovery can cause a bigger load spike than the outage, because clients retry together.",
+                "Load shedding can hide true demand from metrics, which slows diagnosis."
+            ],
+            "terms": [
+            ],
+            "title": "Spotify September Outage: What we learnt",
+            "topic": "Engineering",
+            "url": "https://engineering.atspotify.com/2026/11/september-29-outage-incident-report-what-we-learnt",
+            "why": "A candid postmortem of how two individually safe deployment changes combined to scale a login service down, with a clear timeline and concrete lessons."
+        }
+    ]
+}
