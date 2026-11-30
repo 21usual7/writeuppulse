@@ -1,0 +1,312 @@
+{
+    "date": "2026-11-30",
+    "generatedAt": "2026-11-30T08:08:00",
+    "items": [
+        {
+            "category": "Crypto",
+            "level": "Senior",
+            "popularity": "Lobste.rs · 83 points",
+            "practice": [
+                "Read the TLS 1.3 specification section on ClientHello and list which extensions carry plaintext metadata that a passive observer can see.",
+                "In your own lab, capture traffic from a browser you control to a server you own, and compare the ClientHello size with and without the hybrid post-quantum group enabled.",
+                "Write a short note on how TCP segmentation and reassembly work, and where a middlebox could differ from an endpoint.",
+                "Study how Encrypted Client Hello hides the server name, and list what stays visible.",
+                "Review the public ML-KEM parameter sizes and calculate how much each variant adds to a handshake."
+            ],
+            "questions": [
+                {
+                    "answer": "The ML-KEM-768 public key is 1,184 bytes, so the key-share extension grows to about 1,267 bytes and the whole message exceeds the 1500-byte MTU.",
+                    "question": "Why does post-quantum key exchange cause the ClientHello to be split?"
+                },
+                {
+                    "answer": "Its parser does not reassemble split ClientHellos reliably. Splits at certain offsets make it lose track of extension boundaries, and it fails open.",
+                    "question": "Why does the censor box sometimes let blocked traffic through?"
+                },
+                {
+                    "answer": "It needs the key_share extension to come first and the cut to land at a specific offset, which depends on the browser's TLS library and the server-side segment size.",
+                    "question": "Why is the success rate only about 5%?"
+                },
+                {
+                    "answer": "When the inspector cannot parse a message, it allows it. A censor prefers to avoid blocking legitimate traffic, so ambiguity favours the user.",
+                    "question": "What does fail open mean here, and why does it matter?"
+                },
+                {
+                    "answer": "Parsing quirks work as fingerprints that reveal which DPI software a country deploys.",
+                    "question": "How could this research be used beyond bypassing censorship?"
+                }
+            ],
+            "source": "xetera.dev",
+            "summary": "The author lives in Turkey and uses a self-hosted VPN. They noticed that blocked sites such as Discord sometimes loaded after repeated refreshes. They traced this to the deep packet inspection (DPI) boxes at the ISP Superonline, which read the plaintext server name in the TLS ClientHello to decide what to block.\n\nThe cause is the hybrid post-quantum key exchange (X25519 plus ML-KEM-768). It grows the key-share extension from 47 to 1,267 bytes, so the ClientHello no longer fits in one 1500-byte packet and is split across TCP segments. The middlebox does not reassemble the message correctly. When the split falls at certain offsets inside particular extensions, its parser loses its place and lets the connection through, which means it fails open. The author's estimate of about a 5% success rate matches the observed behaviour, and depends on the order of extensions in Chromium and on the segment size used by Cloudflare.\n\nThe author also compares ISPs. Vodafone lacks this flaw but has its own gaps in reassembly and ignores QUIC, while Superonline inspects QUIC Initial packets. The box has loose checks on GREASE values and validates some extensions but not others. The author plans a tool that fingerprints DPI devices by their parsing quirks.",
+            "tags": [
+                "TLS",
+                "DPI",
+                "post-quantum"
+            ],
+            "takeaways": [
+                "Post-quantum key exchange makes the TLS ClientHello much larger, so it often spans several TCP segments.",
+                "Censorship DPI reads the plaintext SNI, so any weakness in its handling of a split ClientHello becomes a bypass.",
+                "The middlebox parser fails open: when lengths or offsets look odd, traffic is allowed instead of blocked.",
+                "Whether the bypass works depends on extension order, which differs by browser library, and on the segment size.",
+                "GREASE checks that test only part of a value are a fingerprintable implementation quirk.",
+                "Different ISPs run different DPI behaviour: reassembly, QUIC inspection and TLS record splitting all vary.",
+                "Each protocol improvement can create new gaps for censors, until they update their parsers.",
+                "Parser differential analysis can identify which DPI product is deployed in a country."
+            ],
+            "terms": [
+            ],
+            "title": "Post-quantum cryptography is breaking government censors",
+            "topic": "Security",
+            "url": "https://xetera.dev/article/post-quantum-crypto-is-breaking-gov-censors",
+            "why": "A rare field study showing how a cryptographic upgrade accidentally exposes brittle censorship middleboxes."
+        },
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Lobste.rs · 5 points (published Nov 21)",
+            "practice": [
+                "Inventory an application you own and list every library that could pass an uploaded file to a document interpreter.",
+                "Read Ghostscript's public documentation on the SAFER mode and write down what it restricts and where it is enforced.",
+                "Read about use-after-free bugs in a CTF learning platform and solve an introductory heap challenge.",
+                "Set up a test VM you own and check which package version of Ghostscript it ships, then compare with the advisory's fixed version.",
+                "Design an upload pipeline on paper that runs renderers in a separate, restricted process, and list what it protects against."
+            ],
+            "questions": [
+                {
+                    "answer": "Many libraries detect the format from content, so a PostScript file with an image extension is still passed to the interpreter.",
+                    "question": "Why can a file named like an image still reach Ghostscript?"
+                },
+                {
+                    "answer": "A PostScript helper in the Type 1 font loader did not validate operand types before a failing copy, which allowed a privileged write via the error handler and led to a use-after-free.",
+                    "question": "What was the root cause of the bug?"
+                },
+                {
+                    "answer": "Its checks run inside the interpreter, so memory corruption in the interpreter can disable them.",
+                    "question": "Why did the -dSAFER sandbox not stop it?"
+                },
+                {
+                    "answer": "It uses a local vector, but the researchers reached the interpreter remotely via uploads, email rendering and print queues.",
+                    "question": "Why is the CVSS score arguably too low?"
+                },
+                {
+                    "answer": "Audit the whole processing chain, update bundled copies, require authentication on print queues, and add OS-level confinement.",
+                    "question": "What should defenders do?"
+                }
+            ],
+            "source": "pwn.ai",
+            "summary": "The researchers followed up on earlier ImageMagick work. First they mapped which common image and document calls in many libraries (ImageMagick, Pillow, libvips, Qt plugins) quietly hand a file to Ghostscript, even when the filename or declared type is misleading. Then they audited Ghostscript's font loading code.\n\nThey found a memory-corruption bug (a use-after-free) in the Type 1 font loader. A helper routine, written in PostScript itself, needs privileged writes to protected dictionaries. It did not check operand types before a copy that could fail, and a crafted document could use the error handler to make the privileged write happen with chosen values. A long-lived object then kept a reference to memory that a later restore reclaimed. Because the -dSAFER sandbox is enforced inside the interpreter rather than by the operating system, corrupting interpreter state weakened the sandbox.\n\nThe team reports command execution as service accounts on products such as a Debian print server, Roundcube, WordPress with plugins and MediaWiki. It was rated 8.5 under CVSS 4.0 with a local vector, which they argue understates remote reachability through email rendering, upload forms and print queues. Artifex fixed it in version 10.08.0 on 8 September 2026. Distribution coverage is uneven, and applications that bundle their own Ghostscript need separate updates.",
+            "tags": [
+                "Ghostscript",
+                "use-after-free",
+                "sandbox"
+            ],
+            "takeaways": [
+                "The real file content, not its extension or declared type, decides which interpreter processes an upload.",
+                "Ghostscript is often reached indirectly through image libraries, so teams may not know it is in their path.",
+                "The bug came from missing operand-type validation in privileged helper code, followed by a use-after-free.",
+                "A sandbox enforced inside the interpreter fails when the interpreter's own state is corrupted.",
+                "CVSS local-vector ratings can understate impact when a service renders untrusted files automatically.",
+                "Rendering, thumbnailing, metadata extraction and print conversion all count as attack surface.",
+                "Bundled copies of a library are not fixed by an OS update.",
+                "Process-level restrictions should complement interpreter-level sandboxes."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-416",
+                    "kind": "weakness",
+                    "name": "Use After Free",
+                    "text": "The product reuses or references memory after it has been freed. At some point afterward, the memory may be allocated again and saved in another pointer, while the original pointer references a location somewhere within the new allocation. Any operations using the original pointer are no longer valid because the memory \"belongs\" to the code that operates on the new pointer.",
+                    "url": "https://cwe.mitre.org/data/definitions/416.html"
+                },
+                {
+                    "id": "CWE-787",
+                    "kind": "weakness",
+                    "name": "Out-of-bounds Write",
+                    "text": "The product writes data past the end, or before the beginning, of the intended buffer.",
+                    "url": "https://cwe.mitre.org/data/definitions/787.html"
+                }
+            ],
+            "title": "GhostScript CVE 2026-125396: \"Upload2Shell\"",
+            "topic": "Security",
+            "url": "https://pwn.ai/upload2shell/research.html",
+            "why": "It shows how an old interpreter hidden behind image libraries turns plain file uploads into a code-execution risk."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Junior",
+            "popularity": "Hacker News · 224 points",
+            "practice": [
+                "Check your own email addresses on a reputable breach-notification service and review which accounts share passwords.",
+                "Audit your own browser's saved passwords and active sessions, and sign out of sessions you do not recognise.",
+                "Write a short incident checklist for a suspected infostealer infection on a personal laptop, in the right order.",
+                "Read about how session cookies work and explain why stealing one can skip a login.",
+                "Enable a password manager and multi-factor authentication on your three most important accounts."
+            ],
+            "questions": [
+                {
+                    "answer": "They include cookies, session tokens and device data, so attackers may take over accounts without knowing the password.",
+                    "question": "What makes stealer logs more dangerous than a plain password list?"
+                },
+                {
+                    "answer": "It counts records, which include duplicates, expired passwords and several accounts per person.",
+                    "question": "Why is the 2 billion figure misleading?"
+                },
+                {
+                    "answer": "He viewed only a small sample, did not download files, and reported to the hosting provider.",
+                    "question": "How did the researcher limit his own risk and impact?"
+                },
+                {
+                    "answer": "If malware is still on the device, it can capture the new password, so clean the device first.",
+                    "question": "Why is a password reset alone insufficient?"
+                },
+                {
+                    "answer": "Possibly a criminal aggregator, a reseller, or a legitimate research or anti-fraud group; the report cannot say.",
+                    "question": "Who might own such a database?"
+                }
+            ],
+            "source": "ExpressVPN Research (Jeremiah Fowler)",
+            "summary": "Researcher Jeremiah Fowler found an unprotected, unencrypted database holding about two billion records. It included emails, logins, passwords, and apparently saved browser passwords, cookies, session tokens and device details. The owner could not be identified, and the contents pointed to multiple criminal sources.\n\nThe data was organised in 8,471 plaintext folders, some split by country. About 400,000 documents looked like output from stealer malware that makes one folder per victim, with files for system information, clipboard and passwords. Thousands of Tor addresses with credentials also appeared. Fowler did not download the files, only checked a limited sample and counted matches for common domains. He warns that the figure counts records, not people, and includes duplicates and old passwords.\n\nHe lists possible explanations: a criminal aggregator, a reseller, or legitimate threat intelligence work. Public access was closed several days after he notified the hosting provider. The main lessons are that one infected device can leak many accounts, and that resetting passwords does not help until the device is cleaned.",
+            "tags": [
+                "infostealer",
+                "data exposure",
+                "credentials"
+            ],
+            "takeaways": [
+                "One infected device can expose all the accounts and sessions saved on it.",
+                "Stealer logs include cookies and session tokens, which can bypass passwords and sometimes multi-factor checks.",
+                "A headline number of records is not the number of affected people.",
+                "Responsible researchers verify exposure with minimal sampling and do not download the data.",
+                "Resetting passwords on a still-infected machine does not fix the problem.",
+                "Revoking active sessions from a clean device matters as much as changing passwords.",
+                "A compromised primary email can unlock resets on many other services.",
+                "Unique passwords and a password manager limit the damage of any one leak."
+            ],
+            "terms": [
+            ],
+            "title": "Nearly 2B credentials exposed in a publicly accessible database",
+            "topic": "Security",
+            "url": "https://www.expressvpn.com/research/2billion-credentials-exposed",
+            "why": "A clear, beginner-friendly look at what stolen-credential dumps contain and how a researcher handles them safely."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "Lobste.rs · 126 points",
+            "practice": [
+                "Pick a recent kernel CVE and compare fixed versions and dates across two distribution security trackers you can read.",
+                "Read the kernel.org documentation on longterm releases and note their support periods.",
+                "In a VM you own, check the running kernel version and map it to the distribution's tracker entries.",
+                "Draft a patch-latency policy for a small fleet: target times by severity and who is responsible.",
+                "Read about live patching and write down what it does and does not cover."
+            ],
+            "questions": [
+                {
+                    "answer": "That Ubuntu publishes fixes for severe kernel vulnerabilities too slowly after public disclosure.",
+                    "question": "What is Böck's main complaint?"
+                },
+                {
+                    "answer": "Nine days without a fix for a remote TCP bug, no fix for a KVM host escape, and weeks of delay for another TCP flaw.",
+                    "question": "What evidence does he give?"
+                },
+                {
+                    "answer": "Ubuntu backports patches onto an old kernel, while Debian follows a kernel.org longterm release.",
+                    "question": "How does he link the delays to kernel strategy?"
+                },
+                {
+                    "answer": "It is a single author's view, based on public information at the time, without a vendor response.",
+                    "question": "What is the limitation of the post?"
+                },
+                {
+                    "answer": "Check the vendor tracker, apply mitigations, restrict exposure, and plan to update as soon as a fix ships.",
+                    "question": "What can an administrator do while no fix exists?"
+                }
+            ],
+            "source": "Hanno Böck, oss-security mailing list (openwall.com)",
+            "summary": "Hanno Böck argues that Ubuntu is too slow to fix severe Linux kernel flaws. He cites a remote TCP memory-corruption bug (NoisyTCP), with details public on 16 November and no Ubuntu fix nine days later, and an AMD KVM host escape published on 18 November that also had none. A third remote TCP flaw took multiple weeks to be fixed.\n\nHe suggests this follows from Ubuntu's approach of backporting patches onto an older kernel base, whereas Debian stable tracks a kernel.org longterm release. He calls backporting hardly viable for kernel security and recommends that distributions use longterm releases. He expects fixes for remote kernel corruption within hours.\n\nThe post is one person's observation of public data, with no reply from Ubuntu. One link to possible exploitation could not be verified from the article's title.",
+            "tags": [
+                "Linux kernel",
+                "patching",
+                "Ubuntu"
+            ],
+            "takeaways": [
+                "Time between public disclosure and an available distribution fix is a real risk window.",
+                "Backporting patches to an old kernel is labour-intensive and can lag behind upstream fixes.",
+                "Tracking a longterm upstream kernel gives distributions fixes with less custom work.",
+                "Remote kernel memory corruption flaws deserve fixes within hours, not days.",
+                "Virtualization hosts need attention because a KVM host escape affects every guest.",
+                "Defenders should monitor their distribution's tracker rather than assume a fix exists.",
+                "Mitigations and network controls may be needed while waiting for a patch.",
+                "Claims like this are observations at a point in time and should be rechecked against vendor trackers."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-787",
+                    "kind": "weakness",
+                    "name": "Out-of-bounds Write",
+                    "text": "The product writes data past the end, or before the beginning, of the intended buffer.",
+                    "url": "https://cwe.mitre.org/data/definitions/787.html"
+                }
+            ],
+            "title": "Slow Ubuntu security response times",
+            "topic": "Security",
+            "url": "https://www.openwall.com/lists/oss-security/2026/11/25/9",
+            "why": "It gives concrete timelines on how long critical kernel fixes can take, and why the distribution's kernel strategy matters to defenders."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "Hacker News · 367 points",
+            "practice": [
+                "Write a threat model for a family or friend group: who might attack, how, and what the check should protect.",
+                "Read the TOTP standard description and explain how a shared secret and the current time produce a code.",
+                "Test, with your own devices and a throwaway secret, how much clock difference your authenticator app tolerates.",
+                "List five other places where a spoken verification challenge could help, such as a helpdesk call.",
+                "Compare this scheme with a fixed family password and note one advantage and one disadvantage."
+            ],
+            "questions": [
+                {
+                    "answer": "Impersonation scams where someone pretends to be a relative using a new number.",
+                    "question": "What scam does this defend against?"
+                },
+                {
+                    "answer": "It proves knowledge in both directions without waiting for the 30-second code to change.",
+                    "question": "Why do both sides each give half of the code?"
+                },
+                {
+                    "answer": "A compromised phone reveals the code, and a coerced person can read it out; relay and impersonation by a relative are also possible.",
+                    "question": "Name two ways the scheme can fail."
+                },
+                {
+                    "answer": "Any holder can pose as another, and a single leak compromises the whole family.",
+                    "question": "Why is a shared secret weaker than individual ones?"
+                },
+                {
+                    "answer": "People forget unfamiliar procedures under stress, and routine use makes the check feel normal.",
+                    "question": "Why practise it regularly?"
+                }
+            ],
+            "source": "shkspr.mobi (Terence Eden)",
+            "summary": "Terence Eden proposes a shared time-based one-time password (TOTP) secret for a family, used as a spoken check against scams such as \"Hi mum, this is my new number\". Every relative adds the same secret to an authenticator app, and the apps show the same rolling code.\n\nTo verify a caller, one side states the first three digits of the current code and the other states the last three. This lets both parties prove knowledge without waiting for the 30-second rollover. A guess of three digits has about a 1 in 1,000 chance.\n\nThe author honestly lists weaknesses: a compromised or stolen phone reveals the code, a coerced person can read it out, a relay attacker can pass codes between both sides, and any family member can impersonate another because the secret is shared. Clock drift can also break codes. It also does not help when the real reason for the call is a lost phone. He argues the scheme is cheap, uses existing tools, and works best if practised regularly.",
+            "tags": [
+                "social engineering",
+                "TOTP",
+                "threat modelling"
+            ],
+            "takeaways": [
+                "A shared secret turns an emotional phone call into a verifiable challenge.",
+                "Splitting the code between the two parties avoids waiting for the next rollover.",
+                "Three digits give about a 1 in 1,000 guess chance, which may be fine for this threat.",
+                "The code verifies a device, not a person, so a stolen unlocked phone defeats it.",
+                "One shared secret means one compromise exposes everyone, and members can impersonate each other.",
+                "Relay attacks can pass codes between two honest parties without knowing the secret.",
+                "Clock drift is a practical problem, and accepting an adjacent code helps.",
+                "Good security advice states its threat model and its failure modes."
+            ],
+            "terms": [
+            ],
+            "title": "Your family should have a shared two-factor authentication code",
+            "topic": "Other",
+            "url": "https://shkspr.mobi/blog/2026/11/your-family-should-have-a-shared-two-factor-authentication-code/",
+            "why": "A short, accessible threat-modelling exercise that shows the tradeoffs of a cheap defence against impersonation scams."
+        }
+    ]
+}
