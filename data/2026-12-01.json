@@ -1,0 +1,298 @@
+{
+    "date": "2026-12-01",
+    "generatedAt": "2026-12-01T08:04:57",
+    "items": [
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Hacker News · 192 points · Lobsters · 8",
+            "practice": [
+                "Read the public description of the fix commit and explain in your own words which fields were trusted and what check was added.",
+                "On a machine you own, review how your distribution handles USB authorization and decide whether a default-deny policy suits your workflow.",
+                "Check which kernel version your own systems run and compare it with the fixed releases listed in the writeup, noting how your vendor reports backports.",
+                "Study how the Linux kernel handles SCSI mode pages from the specification and source, and list which reply fields come from the device and should be treated as untrusted.",
+                "Practice on an intentionally vulnerable kernel-exploitation training lab or CTF that teaches stack leaks and KASLR, to see how a small primitive grows into control."
+            ],
+            "questions": [
+                {
+                    "answer": "The kernel automatically scans a newly connected device. The vulnerable code runs during that scan, before any mount or login.",
+                    "question": "What makes this bug reachable without any user interaction?"
+                },
+                {
+                    "answer": "A leak of up to 64 bytes of kernel stack contents, and the clearing of one stack byte at a chosen offset.",
+                    "question": "What two primitives does the flaw give an attacker?"
+                },
+                {
+                    "answer": "It reveals kernel addresses, which defeats KASLR. That lets the attacker build fake structures that turn the one-byte clear into a controlled write.",
+                    "question": "Why is the leak needed for the exploit?"
+                },
+                {
+                    "answer": "Compiler bounds checks in those kernels keep the write inside the buffer, so only the information leak remains.",
+                    "question": "Why is the Android impact limited?"
+                },
+                {
+                    "answer": "Do not build or auto-load usb-storage and uas where they are not required, and use USB allow-listing so unauthorized devices are not scanned.",
+                    "question": "Name two ways to reduce exposure before patching."
+                }
+            ],
+            "source": "usb2shell.com (Drivesec S.r.l.)",
+            "summary": "Drivesec researchers describe CVE-2026-98232, a Linux kernel bug in the code that scans new SCSI devices. A malicious USB device can pose as an ATA drive that supports Command Duration Limits (added in Linux 6.5). The kernel then runs its automatic setup and ends up executing a device-chosen command as root. No login, mount or user click is needed.\n\nThe flaw is in the function that enables duration limits. It reads a mode page from the device into a 64-byte stack buffer and writes it back. Length and offset values come from the device's own reply and are not validated. A crafted length can wrap around to 64, and a crafted offset can point past the buffer. This gives two primitives: a leak of up to 64 bytes of kernel stack, and clearing of a single stack byte at a chosen position. The leak defeats KASLR. The attacker then builds fake kernel structures so the one-byte clear becomes a controlled write. When the device is unplugged, the kernel runs the supplied command.\n\nThe authors say the exploit is probabilistic but failed attempts do not crash the machine. They tested it on a stock Debian kernel with KASLR on. The fix, a length validation in the mode-sense handling, landed upstream in September 2026 and in several stable branches. Android kernels are affected only as an information leak, because compiler bounds checks keep the write inside the buffer. Interim mitigations are to drop mass-storage drivers where they are not needed and to allow-list USB devices.",
+            "tags": [
+                "linux-kernel",
+                "usb",
+                "kaslr"
+            ],
+            "takeaways": [
+                "Physical USB ports are a kernel attack surface: automatic device probing parses attacker-controlled data before any user action.",
+                "The root cause is trusting length and offset fields from a device reply without validating them.",
+                "A length that wraps around to a safe-looking value is a classic integer-handling mistake that bypasses a naive size check.",
+                "A small primitive, a stack leak plus a one-byte clear, can become full code execution once the leak defeats KASLR.",
+                "A probabilistic exploit that does not crash on failure is much more dangerous in practice, because the attacker can retry quietly.",
+                "Compiler hardening such as bounds checks explains why the same bug is only an info leak on Android kernels.",
+                "Vendor kernels often backport fixes without changing version numbers, so check advisories or the fix commit, not just the version string.",
+                "Mitigations are cheap: do not build or auto-load storage drivers you do not need, and use USB allow-listing."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-200",
+                    "kind": "weakness",
+                    "name": "Information Disclosure",
+                    "text": "The product exposes sensitive information to an actor that is not explicitly authorized to have access to that information.",
+                    "url": "https://cwe.mitre.org/data/definitions/200.html"
+                }
+            ],
+            "title": "Usb2shell: Root on Linux from a USB Plug-In",
+            "topic": "Security",
+            "url": "https://usb2shell.com/",
+            "why": "A fresh kernel bug that goes from missing length validation to a root command, with a clear chain from leak to write."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Hacker News · 472 points · Lobsters · 6",
+            "practice": [
+                "Read an introduction to Learning With Errors and write a one-page note on how the module structure and rank k relate to security levels.",
+                "Compare the parameter sets of ML-KEM in the NIST standard and list which parameters change between security levels.",
+                "Audit a test project you own for hard-coded algorithm choices and sketch what it would take to swap them, as a crypto-agility exercise.",
+                "Read the Cloudflare companion post and the CIRG statement side by side and list where their claims agree and differ.",
+                "Work through a beginner lattice-cryptography challenge set on a CTF platform to feel how lattice problems are posed."
+            ],
+            "questions": [
+                {
+                    "answer": "A quasi-polynomial-time quantum algorithm against some structured Ring- and Module-lattice problems.",
+                    "question": "What is the headline result of Anthropic's report?"
+                },
+                {
+                    "answer": "The attack needs galactic computation, and the standards raise security through the rank k with n fixed at 256, while the speedup concerns growth in n.",
+                    "question": "Why does CIRG say ML-KEM and ML-DSA are not directly affected?"
+                },
+                {
+                    "answer": "Continue the transition, because waiting leaves systems exposed to attacks needing far fewer quantum resources than this one.",
+                    "question": "What does CIRG advise about migrating to post-quantum cryptography?"
+                },
+                {
+                    "answer": "They combine different mathematical foundations, so a break in one family does not break the whole scheme.",
+                    "question": "Why are hybrid schemes recommended?"
+                },
+                {
+                    "answer": "Anthropic used AI models to help optimize the attack and estimate its cost.",
+                    "question": "What role did AI play in the research?"
+                }
+            ],
+            "source": "cirg.org (Cryptography Incident Review Group)",
+            "summary": "The Cryptography Incident Review Group gives a first expert reading of new lattice-cryptography results that Anthropic shared with experts on November 16 and published on November 30. The headline result is a quasi-polynomial-time quantum algorithm against some structured (Ring and Module) lattice problems. Anthropic reports no classical improvement against mainstream lattice systems and no quantum improvement against unstructured lattices. Other results in the report strengthen the theory behind unstructured-lattice schemes.\n\nCIRG argues the practical effect on the NIST standards ML-KEM and ML-DSA is small for now. The attack is galactic: it needs vastly more computation, and large-scale quantum hardware, than earlier attacks that were already impractical. Its importance is asymptotic. It suggests quantum security grows more slowly than expected as the structured degree n grows. The standards instead raise security through the rank k with n fixed at 256, so the speedup does not apply directly. Anthropic used AI models to help optimize the attack and estimate its cost, and CIRG says the cost stays far above attacker-favorable estimates for the smallest parameter sets. Whether later improvements will change that is open.\n\nThe group recommends continuing the migration to post-quantum cryptography, using the highest security level an application supports, preferring hybrid schemes, and building crypto-agile systems. It also asks for more diverse public-key standards and for AI labs to share what they tried and what resisted. Cloudflare published a companion post the same day with a similar message.",
+            "tags": [
+                "post-quantum",
+                "lattice",
+                "ml-kem"
+            ],
+            "takeaways": [
+                "A theoretical break of a structured-lattice variant is not the same as a break of ML-KEM or ML-DSA.",
+                "Asymptotic speedups can be irrelevant at fixed deployed parameters, which is what galactic means here.",
+                "ML-KEM and ML-DSA scale security by the module rank k while keeping n at 256, which is why the new scaling result does not apply directly.",
+                "Unstructured-lattice results in the same report add confidence in the underlying hardness assumptions.",
+                "Delaying migration to post-quantum crypto keeps systems on schemes that fall to far smaller quantum resources.",
+                "Hybrid schemes that combine different mathematical foundations hedge against surprises in one family.",
+                "Crypto agility, the ability to swap algorithms quickly, is the practical defense against future cryptanalytic news.",
+                "Responsible disclosure before publication gave experts time to assess the claims."
+            ],
+            "terms": [
+            ],
+            "title": "Initial Assessment of Anthropic's Findings on Lattice Cryptography",
+            "topic": "Security",
+            "url": "https://cirg.org/statements/1/",
+            "why": "The most discussed crypto story of the day, with an expert reading of what the new lattice results do and do not mean for ML-KEM and ML-DSA."
+        },
+        {
+            "category": "Other",
+            "level": "Middle",
+            "popularity": "Lobsters · 4 points",
+            "practice": [
+                "Pick a microcontroller datasheet you can read and list which of the five mechanisms it provides for boot code and keys.",
+                "Draw a boot chain for a development board you own and mark which stage locks which region and when.",
+                "Write a short threat model for a product that uses emulated OTP, naming what a debug-port attacker could do if protections are off.",
+                "Read the public security documentation of an open bootloader such as MCUboot and note what it assumes about the root of trust.",
+                "Review the debug and readout protection settings on a board you own and note which ones are on."
+            ],
+            "questions": [
+                {
+                    "answer": "Mask ROM, one-time programmable memory, emulated OTP, configurable immutability, and runtime immutability.",
+                    "question": "What are the five immutability mechanisms the post describes?"
+                },
+                {
+                    "answer": "The memory controller only blocks writes, so if access-port and erase protections are not enabled, the device can be erased and reprogrammed.",
+                    "question": "Why can emulated OTP be weaker than real fuses?"
+                },
+                {
+                    "answer": "A ROM patching capability exposed to the TrustZone-M non-secure environment, which means mask ROM may not be truly fixed.",
+                    "question": "What did Oxide engineers find on the LPC55S69?"
+                },
+                {
+                    "answer": "Locks are set by earlier trusted code at runtime and clear on reset, so they protect later stages during each boot.",
+                    "question": "Why does runtime immutability suit second-stage bootloaders?"
+                },
+                {
+                    "answer": "Make secure builds easier than insecure ones and publish how the mechanisms work.",
+                    "question": "What is the author's call to vendors?"
+                }
+            ],
+            "source": "danielmangum.com (Daniel Mangum)",
+            "summary": "Daniel Mangum explains how microcontrollers make the first stage of boot, the Immutable Root of Trust, hard to change. He describes five mechanisms: mask ROM fixed at fabrication, one-time programmable memory such as fuses, emulated OTP where the memory controller blocks later writes, configurable immutability set by the customer before the first instruction runs, and runtime immutability where software locks regions until the next reset. He uses the NXP LPC55S69 and Nordic nRF54LM20 as examples.\n\nHis main point is that the memory technology alone does not decide how immutable a root of trust is. Configuration does. Mask ROM may still be patchable: Oxide engineers found a ROM patching capability reachable from the non-secure TrustZone-M environment on the LPC55S69. Emulated OTP depends on the customer enabling access-port and erase protection. Otherwise an attacker could erase the device and load malicious firmware. On the nRF54LM20, emulated OTP and configurable immutability protect the immutable bootloader, and runtime locks then protect the MCUboot image through the later boot chain.\n\nHe concludes that secure setup is shared between silicon vendors and customers. Vendors should make the secure path easier than the insecure one and document these mechanisms publicly. The author works at Nordic Semiconductor, which is worth keeping in mind when reading the nRF54LM20 example.",
+            "tags": [
+                "secure-boot",
+                "firmware",
+                "hardware"
+            ],
+            "takeaways": [
+                "Immutable is not binary: each mechanism, from mask ROM to runtime locks, gives a different guarantee.",
+                "Mask ROM is fixed in silicon but may still be patchable through hidden features.",
+                "OTP such as fuses is physically irreversible and suits public keys and identifiers.",
+                "Emulated OTP is a controller policy, so debug-port and erase protections must be enabled to rely on it.",
+                "Runtime immutability resets with the chip, so it only protects later stages after earlier trusted code sets the locks.",
+                "Threat modeling must be done per part and per configuration, not per memory type.",
+                "Vendors share responsibility with customers, and public documentation of these mechanisms helps reviewers.",
+                "The author is a vendor employee, so treat the worked example as informative but not neutral."
+            ],
+            "terms": [
+            ],
+            "title": "How Immutable is Your Immutable Root of Trust?",
+            "topic": "Other",
+            "url": "https://danielmangum.com/posts/how-immutable-rot/",
+            "why": "It shows that boot-chain immutability depends on configuration and not just on the memory type, using real parts as examples."
+        },
+        {
+            "category": "Systems & Performance",
+            "level": "Senior",
+            "popularity": "Hacker News · 345 points · Lobsters · 26",
+            "practice": [
+                "On a Linux lab machine you own, read the kernel documentation on cgroup v2 memory.events and list what each field means.",
+                "Read about how TCP memory accounting interacts with memory cgroups and write a short summary of when a socket is considered under pressure.",
+                "Set up a test web server in a VM and practice a structured elimination list for slow downloads, from network to application.",
+                "Study an introduction to dynamic kernel tracing and describe which kernel functions you would observe for a throttling symptom.",
+                "Check which systemd units on your own machine have their own cgroup with memory control enabled."
+            ],
+            "questions": [
+                {
+                    "answer": "No errors appeared, CPU, memory and logs looked normal, only cache misses were affected, and the SNMP memory-pressure counters showed nothing.",
+                    "question": "Why was the problem hard to notice?"
+                },
+                {
+                    "answer": "The receive slow-start threshold was pinned very low, on a code path used only under memory pressure.",
+                    "question": "What did bpftrace reveal?"
+                },
+                {
+                    "answer": "Reclaim in nginx's cgroup freed under about 40 percent of scanned pages over a fixed window, so the kernel flagged the cgroup and throttled all its sockets for a second.",
+                    "question": "What triggered the throttling?"
+                },
+                {
+                    "answer": "Moving nginx processes into the root cgroup, which is exempt from this pressure logic.",
+                    "question": "What was the temporary fix?"
+                },
+                {
+                    "answer": "A sock_throttled counter in memory.events, available since Linux 6.19, that makes the condition visible.",
+                    "question": "What did the upstream contribution add?"
+                }
+            ],
+            "source": "cdn77.com (Daniel Sedlak)",
+            "summary": "CDN77 saw download speeds on some edge servers collapse for hours and recover on their own. There were no errors, and CPU, memory and kernel logs looked normal. The problem only hit HTTP cache misses, and a reboot cured it temporarily. The team ruled out peering, sysctl buffers, nginx configuration, disk I/O and kernel version. They traced nginx syscalls and found userspace healthy. Then they traced the kernel TCP receive path with bpftrace and found the receive slow-start threshold pinned very low. That path is taken only under memory pressure, yet the SNMP counters showed none.\n\nThe cause was that the TCP memory pressure check also looks at the socket's cgroup. systemd places nginx in its own cgroup with the memory controller loaded. When reclaim in that cgroup freed less than about 40 percent of the pages scanned over a fixed 2 MB window, the kernel flagged the whole cgroup, and every nginx socket was throttled for a second. The check ignores free machine RAM, so cache-heavy servers hit it constantly. The window size was hardcoded with a TODO to scale it, and no counter showed the flag.\n\nThe workaround was to move nginx processes to the root cgroup, which is exempt, with no OOM kills reported. Working with memory-subsystem maintainers, CDN77 upstreamed a patch, and since Linux 6.19 memory.events has a sock_throttled counter. The author says a proper fix will be shared later. The post gives no before-and-after throughput numbers.",
+            "tags": [
+                "linux-kernel",
+                "tcp",
+                "cgroups"
+            ],
+            "takeaways": [
+                "Silent performance collapse with healthy CPU, memory and logs often points to a hidden kernel policy.",
+                "Eliminate the usual suspects systematically before tracing deeper.",
+                "Syscall tracing showing no delay in userspace tells you to look at the kernel network path.",
+                "Dynamic tracing of kernel functions can reveal state that no counter exposes.",
+                "TCP memory pressure also considers the socket's cgroup, not only global memory.",
+                "A hardcoded reclaim window with a low efficiency threshold can trigger on cache-heavy workloads even with plenty of free RAM.",
+                "Invisible state is a bug in itself: the new sock_throttled counter makes this condition observable.",
+                "The root cgroup workaround is temporary, and a proper fix is still pending."
+            ],
+            "terms": [
+            ],
+            "title": "Uncovering Hidden TCP Throttling in the Linux Kernel",
+            "topic": "Engineering",
+            "url": "https://www.cdn77.com/blog/debugging-nginx-linux-contribution",
+            "why": "A model debugging story that goes from a vague symptom to a hidden kernel policy and an upstream patch."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "Hacker News · 55 points",
+            "practice": [
+                "Play through the interactive demos and predict the disk state after each delete before looking.",
+                "Draw by hand a small disk with 16 clusters and a file split into three fragments, then trace the chain.",
+                "Read the Microsoft FAT specification sections on the boot sector and directory entries and list the fields you can identify.",
+                "Using a small test image on a machine you own, inspect the structure in a hex viewer and match it to the article's layout.",
+                "Explain to a friend why a deleted file can sometimes be recovered, using the article's model."
+            ],
+            "questions": [
+                {
+                    "answer": "The directory entry gives the first cluster, and each FAT entry points to the next until an end-of-chain marker.",
+                    "question": "How does FAT16 find all the clusters of a file?"
+                },
+                {
+                    "answer": "Entries are 16 bits, which allows around 65,536 clusters, and cluster sizes are bounded.",
+                    "question": "Why is FAT16 limited to about 2 GB?"
+                },
+                {
+                    "answer": "The first byte of its directory entry is replaced with a deletion marker and its FAT entries are freed, but the data stays until overwritten.",
+                    "question": "What happens when a file is deleted?"
+                },
+                {
+                    "answer": "A crash between updating the FAT and the directory entry can leave dangling entries or lost clusters.",
+                    "question": "Why does the order of updates matter?"
+                },
+                {
+                    "answer": "Large clusters waste space on small files. Small clusters need more bookkeeping.",
+                    "question": "What are the trade-offs of cluster size?"
+                }
+            ],
+            "source": "fat16.asciitweezers.com (ASCII Tweezers)",
+            "summary": "An interactive article that explains FAT16, a 1980s filesystem that is still in use. It covers history from the original FAT in 1977 through FAT16 in 1984 to FAT32, NTFS and exFAT. It then walks through the layout of a volume: the boot sector, the File Allocation Table, the fixed-size root directory and the data area made of clusters. Demos on a tiny simplified disk let readers format, read, write, delete and defragment files.\n\nThe core idea is that the FAT is effectively a linked list. Each entry points to the next cluster of a file and ends with an end-of-chain marker. Directory entries hold 8.3 names, sizes, timestamps and the first cluster. Sixteen-bit entries limit a volume to about 65,536 clusters, so roughly 2 GB. Deleting a file marks the directory entry's first byte and frees the FAT entries but leaves the data, so it is often recoverable. The order of FAT and directory updates matters for crash safety, since a wrong order leaves dangling entries or lost clusters that CHKDSK repairs.\n\nThe article ends with an interactive defragmentation game and links to the Microsoft FAT specification and MS-DOS 4.0 source. The author notes that AI was used heavily in research and building, with the words their own.",
+            "tags": [
+                "filesystems",
+                "forensics",
+                "fundamentals"
+            ],
+            "takeaways": [
+                "A FAT16 volume has four parts: boot sector, FAT copies, root directory and data area.",
+                "The FAT is a linked list of clusters, so reading a file means following the chain to the end marker.",
+                "Cluster size trades wasted space on small files against bookkeeping overhead.",
+                "16-bit entries cap FAT16 at about 65,536 clusters, which explains the roughly 2 GB limit.",
+                "Deleting a file changes metadata only, which is why recovery and forensics are often possible.",
+                "Write ordering decides what a crash leaves behind: dangling entries or orphaned clusters.",
+                "Fragmentation is files scattered across clusters, and defragmenting must be done carefully to avoid corruption.",
+                "Interactive demos on a tiny disk make low-level structure easy to see."
+            ],
+            "terms": [
+            ],
+            "title": "Show HN: Understanding FAT16 – an interactive filesystem explainer",
+            "topic": "Other",
+            "url": "https://fat16.asciitweezers.com/",
+            "why": "A beginner-friendly, hands-on tour of how a filesystem stores and deletes files, which is the base for disk forensics and low-level work."
+        }
+    ]
+}
