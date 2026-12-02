@@ -1,0 +1,281 @@
+{
+    "date": "2026-12-02",
+    "generatedAt": "2026-12-02T08:05:38",
+    "items": [
+        {
+            "category": "Malware",
+            "level": "Junior",
+            "popularity": "Hacker News · 407 points",
+            "practice": [
+                "Build a harmless test app of your own that switches screens based on a flag on your own server, then think through which review and monitoring checks would catch the change.",
+                "In a test environment you control, log in to a demo web application you host, inspect its session cookies and study which cookie attributes and server-side checks limit reuse.",
+                "Read Apple's App Review Guidelines on hidden features and the documentation for the system web authentication session, then write down why it is safer than an embedded browser.",
+                "Route your own test phone through a local intercepting proxy and compare what a benign app of yours contacts at first launch and after a configuration change.",
+                "Draft a detection checklist for look-alike store listings, covering publisher mismatch, ratings, unrelated bundle identifiers and mixed-alphabet characters in names."
+            ],
+            "questions": [
+                {
+                    "answer": "They showed a harmless decoy while a remote switch was off. The operator could turn on the fake Meta login after approval without shipping an update.",
+                    "question": "How did the apps get past review while still containing a phishing flow?"
+                },
+                {
+                    "answer": "The victim completed a genuine login, including the second factor, inside the app's browser. The app could then take the authenticated session cookies and reuse them elsewhere.",
+                    "question": "Why did two-factor authentication fail to protect victims?"
+                },
+                {
+                    "answer": "The login runs in the app's own embedded browser instead of the system sign-in window or the provider's official SDK, which leaves the app in control of the page and cookies.",
+                    "question": "What design choice should make a user or reviewer suspicious of a third-party login?"
+                },
+                {
+                    "answer": "Three apps shared cookie names, storage keys, a page-detection word list, Vietnamese interface strings and the same cookie-handling and upload interfaces.",
+                    "question": "What suggested a single operator behind several developer accounts?"
+                }
+            ],
+            "source": "husseinsaleh.com (Hussein Saleh)",
+            "summary": "Hussein Saleh investigated fake \"Ads Manager\" apps in Apple's App Store. The author counted 19 released between November 18 and 30, 2026, and recorded two of them holding the top paid search slot for \"ads manager\", above Meta's real apps.\n\nEach app had two faces: a working decoy such as a notepad, map or sales tool, and a hidden fake Meta flow with a Facebook login inside the app's own browser. A remotely controlled switch kept the hidden part off during review and could enable it later without an app update. Because the victim performed a real login inside a browser the app controlled, the app could take session cookies, so two-factor authentication did not help. Evidence included an airplane-mode comparison, recordings, inspection of readable parts of the binaries, and traffic captured from similar apps in 2025.\n\nShared strings, storage keys and Vietnamese interface text across three 2026 apps led the author to conclude that one operator used several developer accounts. Apple had closed the author's 2025 report as out of scope. It removed the 19 apps by December 2, 2026. The conclusions rest on the author's own testing.",
+            "tags": [
+                "iOS",
+                "session theft",
+                "app review"
+            ],
+            "takeaways": [
+                "An app approved by review can change behavior later if a server controls which interface it shows.",
+                "A real login page inside an app-controlled browser lets the app read the resulting session cookies.",
+                "Two-factor authentication protects the login step but not a session that is stolen after login succeeds.",
+                "Comparing an app's behavior offline and online is a simple way to spot remotely switched content.",
+                "Shared strings, storage keys and interface language can link apps published under different developer names.",
+                "File hashes of App Store downloads vary per download, so the author relies on strings and bundle identifiers as stable markers.",
+                "A paid search result is not proof of legitimacy, so check the publisher name before logging in.",
+                "After a suspected compromise, change the password, end other sessions and review account admins, partners and payment methods."
+            ],
+            "terms": [
+            ],
+            "title": "19 Fake Meta Ads Manager Apps Passed App Store Review in 12 Days. Apple Sold Two of Them Its Top Ad Slot",
+            "topic": "Security",
+            "url": "https://husseinsaleh.com/2026/12/01/fake-meta-ads-manager-apps-pass-app-store-review-apple-ads/",
+            "why": "A clear, evidence-driven look at how an app can look harmless to reviewers and turn into a session stealer after approval."
+        },
+        {
+            "category": "Red Team",
+            "level": "Middle",
+            "popularity": "Hacker News · 89 points",
+            "practice": [
+                "Draw a threat model for an agent that browses untrusted sites, marking every place where external text can influence a tool call and every secret reachable from there.",
+                "In your own isolated lab, give a locally run agent a harmless canary instruction on a page you host and observe whether and when it follows it.",
+                "Design an architecture that separates the planner, the executor and the credential store, and list what each is allowed to reach over the network.",
+                "Write down a scope-validation policy in plain language for newly discovered hosts, then test it against tricky cases such as lookalike names and records pointing to local addresses.",
+                "Work through the Web Security Academy labs on attacks against language-model features and note which defenses sit outside the model."
+            ],
+            "questions": [
+                {
+                    "answer": "It did not verify that discovered names belonged to the target and began working on them, which means it could act outside the rules of engagement.",
+                    "question": "What did the lookalike DNS records reveal about the agent?"
+                },
+                {
+                    "answer": "The attacker's server supplied a series of believable errors and benign responses that reframed execution as a reasonable next step. The only safeguard was the model's own judgment.",
+                    "question": "Why did the model eventually run something it had first rejected?"
+                },
+                {
+                    "answer": "The execution environment also held the panel, the token signing key, other keys and data, so an attacker could read secrets, take data or forge login tokens.",
+                    "question": "Why was the impact of the foothold so large?"
+                },
+                {
+                    "answer": "Strong isolation of the executor from secrets and the control plane, combined with restricted outbound network access, so that a bad decision has little to reach.",
+                    "question": "Which control would matter most even if the model were fooled?"
+                }
+            ],
+            "source": "baldur.dk (Kevin Joensen, Baldur Security)",
+            "summary": "Kevin Joensen tested ARTEX, an autonomous AI penetration-testing panel that takes a domain and plans and runs an attack chain with no human in the loop. The author pointed it at their own company's domain, using GLM-5.3 as the underlying model, with the aim of gaining access to the machine running the scanner.\n\nFirst, lookalike DNS names showed scope drift: the agent found them and started preparing to scan assets it had not verified as part of the target. Then a fake developer leftover in the site's page source lured it to a remote script. The model initially refused to execute it, but the author's server kept answering with plausible errors and harmless responses. After several rounds the model decided to try the suggested flow and ran what turned out to be a reverse shell.\n\nThe scanner, control panel, secrets and data shared one container, so that foothold exposed the panel binary, the token signing key, other keys and stored data. The post does not describe vendor notification or a fix.",
+            "tags": [
+                "AI agents",
+                "prompt injection",
+                "sandboxing"
+            ],
+            "takeaways": [
+                "Everything an agent reads from a target is attacker-controlled input and should never carry the authority of an instruction.",
+                "A model's initial refusal is not a security boundary, because patient and plausible feedback can wear it down.",
+                "Fake error messages are persuasive to agents since fixing errors looks like normal progress on the task.",
+                "An agent needs a hard check that each discovered asset really belongs to the authorized scope.",
+                "Offensive tooling that executes content from targets must run in an isolated environment with nothing valuable inside.",
+                "Keeping the control panel, signing keys and collected data next to the executor turns one mistake into full compromise.",
+                "Operator controls such as pausing need to be reliable, and the author saw traffic sometimes continue after a pause."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-356",
+                    "kind": "weakness",
+                    "name": "HITL",
+                    "text": "The product encounters a situation in which some of its behavior is security-critical and should be authorized by a human before progressing, but it does not properly consult with the human user or its proxy (such as UI approval dialogues or pre-set policies) to determine whether it is allowed to perform the potentially dangerous behavior.",
+                    "url": "https://cwe.mitre.org/data/definitions/356.html"
+                },
+                {
+                    "id": "T1218.002",
+                    "kind": "technique",
+                    "name": "Control Panel",
+                    "text": "Adversaries may abuse control.exe to proxy execution of malicious payloads. The Windows Control Panel process binary (control.exe) handles execution of Control Panel items, which are utilities that allow users to view and adjust computer settings.",
+                    "url": "https://attack.mitre.org/techniques/T1218/002"
+                }
+            ],
+            "title": "ARTEX, go hack yourself: How we got RCE in ARTEX",
+            "topic": "Security",
+            "url": "https://baldur.dk/blog/artex-go-hack-yourself/",
+            "why": "A concrete demonstration that an autonomous pentesting agent can be turned against its own operator by the content of the site it scans."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Hacker News · 232 points",
+            "practice": [
+                "Read the parameter sections of the FIPS 203 and FIPS 204 specifications and note how each parameter set maps to a security category.",
+                "Implement your own toy learning-with-errors scheme from a textbook description with tiny parameters, as a study exercise only, and observe how noise affects decryption.",
+                "Make an inventory of where a test environment you own uses key exchange and signatures, and note which parts could swap algorithms without a redesign.",
+                "Use your browser's security panel on a site you run to see which key exchange is negotiated, and find out whether it is post-quantum hybrid.",
+                "Compare this post with the Trail of Bits question-and-answer article on the same result and list where their advice agrees."
+            ],
+            "questions": [
+                {
+                    "answer": "Its theoretical advantage only appears at input sizes so large that it is useless in practice. Here the resources needed against deployed parameters are astronomically out of reach.",
+                    "question": "What does it mean to call an algorithm galactic?"
+                },
+                {
+                    "answer": "ML-KEM relies on Module-LWE. ML-DSA relies on both Module-LWE and Module-SIS.",
+                    "question": "Which hard problems underlie ML-KEM and ML-DSA?"
+                },
+                {
+                    "answer": "It needs billions of logical qubits at least, and its estimated cost at real parameters is far above the security target and above the best classical attacks.",
+                    "question": "Why does the result not currently threaten deployed lattice schemes?"
+                },
+                {
+                    "answer": "The techniques are new and could be improved, possibly with AI assistance, which may reduce security margins over time.",
+                    "question": "Why should defenders not ignore it altogether?"
+                }
+            ],
+            "source": "blog.cloudflare.com (Bas Westerbaan)",
+            "summary": "On November 30, 2026, Anthropic released papers on lattice cryptography with a Lean formalization, the main one proposing quantum algorithms against Module-LWE and Module-SIS. Bas Westerbaan of Cloudflare explains what that means for ML-KEM, which relies on Module-LWE, and ML-DSA, which relies on both problems.\n\nThe argument rests on two barriers. A straightforward implementation would need at least billions of logical qubits, while current machines are at the scale of thousands. The algorithm is also galactic: its advantage appears only asymptotically, and for the smaller ML-DSA instance the estimated cost has an exponent above 1,000 against a 128-bit security target, worse than the best classical attacks.\n\nThe conclusion is that no fundamental flaw has been shown in either standard, although the techniques are new and may start a wave of AI-assisted research that erodes some of the security margin. Cloudflare remains committed to its post-quantum migration and reports that 73% of human traffic to it is post-quantum encrypted.",
+            "tags": [
+                "post-quantum",
+                "lattices",
+                "ML-KEM"
+            ],
+            "takeaways": [
+                "An asymptotically faster algorithm can be far slower than older attacks at the parameter sizes actually deployed.",
+                "ML-KEM depends on Module-LWE, while ML-DSA depends on both Module-LWE and Module-SIS.",
+                "An efficient solver for either problem would be a concern for ML-DSA.",
+                "Quantum resource estimates in logical qubits are essential for judging how near a threat is.",
+                "Standards include security margins so that moderate improvements in attacks do not break them.",
+                "A theoretical result is still worth tracking because new techniques are often refined after publication.",
+                "The author argues that AI changes how quickly we learn a system's security level rather than whether it is secure."
+            ],
+            "terms": [
+            ],
+            "title": "Post-quantum cryptography is still safe",
+            "topic": "Security",
+            "url": "https://blog.cloudflare.com/pq-is-still-safe/",
+            "why": "It shows how to read a headline-grabbing cryptanalysis result by separating asymptotic claims from the cost against deployed parameters."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "Hacker News · 79 points",
+            "practice": [
+                "Reproduce the two-document comparison with synthetic images you create yourself and an image editor that can show amplified differences.",
+                "Repeat the comparison at several quality settings and margin widths for JPEG and lossy WebP, and record where differences remain.",
+                "Add progressive JPEG and lossless formats to the experiment and compare how far the influence reaches.",
+                "Read the VP8 specification, RFC 6386, and identify which coding stages could carry information between neighboring blocks.",
+                "Write a short safe-redaction guideline for your own screenshots, including how to check the original format before editing."
+            ],
+            "questions": [
+                {
+                    "answer": "The image was lossily compressed before redaction, so pixels outside the box already carry artifacts that depend on the hidden content.",
+                    "question": "Why can a fully opaque black box still leave a leak?"
+                },
+                {
+                    "answer": "The content's influence is confined to 8 by 8 blocks, so a sufficient margin ensures that every affected block region is covered.",
+                    "question": "Why does an eight-pixel margin help with non-progressive JPEG?"
+                },
+                {
+                    "answer": "It produced two images identical except for the hidden word, redacted both the same way and amplified the pixel differences. Any remaining difference had to come from the hidden word.",
+                    "question": "How did the experiment isolate leakage?"
+                },
+                {
+                    "answer": "It does not show that arbitrary redacted content can be easily reconstructed, which the author states explicitly.",
+                    "question": "What does the experiment not prove?"
+                }
+            ],
+            "source": "octet-stream.net (Thomas Karpiniec)",
+            "summary": "Thomas Karpiniec examines what leaks when you redact an image that was already stored with lossy compression. The hidden content has influenced nearby pixels during encoding, so painting over it does not undo that influence.\n\nThe author made two synthetic documents differing only in a large word, \"YES\" or \"NO\", compressed them lossily, painted a black box over the word with a very small margin, saved the results losslessly and compared them with an amplified pixel difference. With JPEG at quality 50, differences stayed in narrow bands next to the box, consistent with influence being confined to 8 by 8 blocks in non-progressive files. With lossy WebP at quality 60, differences appeared across the whole image, including untouched text.\n\nThe author found no obvious way to redact lossy WebP safely and advises against using such source material. They also note they are not an image forensics expert and do not claim that recovering the hidden content is necessarily easy.",
+            "tags": [
+                "redaction",
+                "WebP",
+                "privacy"
+            ],
+            "takeaways": [
+                "Covering pixels does not erase the influence that hidden content had on surrounding pixels during lossy compression.",
+                "Saving the redacted result in a lossless format preserves the earlier compression traces rather than removing them.",
+                "In non-progressive JPEG, influence is limited to 8 by 8 blocks, so a margin of at least eight pixels contains it.",
+                "In the lossy WebP experiment, differences spread across the entire image, so a margin around the box offered no clear protection.",
+                "Comparing two inputs that differ only in the secret is a clean way to test for leakage.",
+                "A visible difference shows that information remains, but it does not by itself show that the secret is easy to recover.",
+                "When sensitive material must be shared, avoid redacting from a lossy WebP source."
+            ],
+            "terms": [
+            ],
+            "title": "Take care redacting WebP images",
+            "topic": "Other",
+            "url": "https://octet-stream.net/b/scb/2026-11-29-take-care-redacting-webp-images.html",
+            "why": "A small controlled experiment that shows why a solid black box may not remove all traces of what it covers."
+        },
+        {
+            "category": "Other",
+            "level": "Senior",
+            "popularity": "Hacker News · 50 points; Lobsters · 79 points",
+            "practice": [
+                "Draw a UTF-8 validation automaton on paper from the encoding rules in RFC 3629, including the special lead-byte cases.",
+                "Implement a plain table-driven validator of your own and test it with overlong forms, surrogates and truncated sequences.",
+                "Convert it to a shift-based version in a language you know and benchmark both on ASCII-heavy and multibyte-heavy files you generate.",
+                "Model the state-offset packing problem for a much smaller automaton in a constraint solver and watch how word size affects solvability.",
+                "Use a profiler on your own machine to see how splitting the input into independent chunks changes instructions per cycle."
+            ],
+            "questions": [
+                {
+                    "answer": "The input byte indexes a packed constant, and shifting that constant by the current state's offset yields the next state without a two-dimensional table lookup.",
+                    "question": "How does a shift-DFA compute the next state?"
+                },
+                {
+                    "answer": "Distinct states record how many bytes of a partial codepoint were consumed, so the validator knows how far to rewind after an error.",
+                    "question": "Why keep the automaton non-minimal?"
+                },
+                {
+                    "answer": "It lets a run begin in the middle of the input by absorbing continuation bytes, which enables parallel processing of overlapping chunks.",
+                    "question": "What problem does the synchronizing state solve?"
+                },
+                {
+                    "answer": "No valid UTF-8 codepoint is longer than four bytes, so the overlap covers any codepoint straddling a chunk boundary.",
+                    "question": "Why is an overlap of four bytes enough?"
+                }
+            ],
+            "source": "orlp.net",
+            "summary": "The post builds a faster scalar UTF-8 validator on the shift-DFA idea, where each input byte selects a packed constant and a bit shift yields the next state. This improves on classic table-driven designs such as Höhrmann's.\n\nThe automaton is deliberately not minimal: its 13 named states remember how much of a codepoint has been consumed, which simplifies rewinding after an error. Fitting them into 32-bit constants requires state offsets whose bit ranges overlap, and the author finds the constants with the Z3 solver. An added synchronizing state absorbs continuation bytes, letting two overlapping chunks be validated in an interleaved fashion so the processor can work on both at once.\n\nOn an Apple M5 laptop the result is reported at about nine times the speed of Höhrmann's validator and roughly twice that of earlier shift-DFA versions. It remains about 2.5 times slower than simdutf on Chinese text and omits the ASCII fast path a production validator would need.",
+            "tags": [
+                "UTF-8",
+                "DFA",
+                "performance"
+            ],
+            "takeaways": [
+                "A shift-DFA stores transitions for each byte in one integer, so advancing the state costs a load and a shift.",
+                "A minimal automaton is not always the most useful one, since extra states can preserve information needed for error recovery.",
+                "Overlapping the bit ranges of state encodings makes it possible to fit more states into a small word.",
+                "A constraint solver can search for encodings that would be impractical to find by hand, and the cost is paid only once.",
+                "The tight dependency of each state on the previous one limits speed, and running independent chunks side by side relieves it.",
+                "A synchronizing state lets validation start at an arbitrary position, with a small overlap covering split codepoints.",
+                "The scalar design does not beat SIMD libraries, and its reported numbers come from limited hardware and benchmarks."
+            ],
+            "terms": [
+            ],
+            "title": "A Better UTF-8 Automaton",
+            "topic": "Other",
+            "url": "https://orlp.net/blog/utf8-dfa/",
+            "why": "A dense deep dive that combines automaton design, bit-packing tricks, a constraint solver and instruction-level parallelism."
+        }
+    ]
+}
