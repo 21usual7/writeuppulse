@@ -1,0 +1,271 @@
+{
+    "date": "2026-12-03",
+    "generatedAt": "2026-12-03T08:04:53",
+    "items": [
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "Hacker News · 286 points (posted there Dec 2; the page itself is dated Mar 1, 2026)",
+            "practice": [
+                "Build a small virtual lab with your own PPPoE client and server, and identify every stage of the handshake in a packet capture.",
+                "Switch your lab between PAP and CHAP and compare what an observer on the link can and cannot read.",
+                "Read the PPPoE and CHAP specifications and draw the message sequence from memory afterwards.",
+                "Inspect your own home router's settings and note how it connects upstream, checking your provider's terms before changing any equipment.",
+                "Estimate on paper how the search space changes between a short digits-only password and a long mixed one."
+            ],
+            "questions": [
+                {
+                    "answer": "The router first broadcasts to find a server. Without a reply the session never advances to link negotiation and authentication.",
+                    "question": "Why was a PPPoE server needed before any credentials appeared?"
+                },
+                {
+                    "answer": "PAP exposes the password directly. CHAP exposes only a challenge and a hashed response, which must be guessed against.",
+                    "question": "What is the practical difference between PAP and CHAP in a capture?"
+                },
+                {
+                    "answer": "The VLAN ID and the MAC address of the original router, along with the PPPoE settings.",
+                    "question": "Besides the username and password, what might the new router need to copy?"
+                },
+                {
+                    "answer": "Mostly the password's length, character set and predictability, since the guessing happens offline.",
+                    "question": "What determines whether a CHAP capture is easy to crack?"
+                }
+            ],
+            "source": "xetera.dev (Xetera)",
+            "summary": "After moving to a new provider, the author wanted to replace the supplied router with their own, but the provider would not hand over the PPPoE username and password. The router's web interface did not help either, since such credentials are often hidden or write-only.\n\nThe solution was to reverse the usual roles. The ISP router was plugged into a machine the author controlled, a pfSense box acting as a PPPoE server, so the router would go through discovery, link negotiation and authentication against it. A packet capture showed the exchange. With PAP the credentials travel in plain text; with CHAP only a challenge response is visible, and its strength depends heavily on how strong the password is.\n\nThe author then copied the credentials, VLAN ID and MAC address to the replacement router and got it working. They also published a small cross-platform tool that automates the server side. The date on the page is March 2026, but the piece drew wide attention this week.",
+            "tags": [
+                "PPPoE",
+                "networking",
+                "authentication"
+            ],
+            "takeaways": [
+                "A client that authenticates to whatever server answers it can be made to reveal its secrets to a server you run.",
+                "PPPoE starts with a discovery phase, so nothing reaches authentication until some server answers the router's broadcasts.",
+                "PAP sends the username and password in readable form.",
+                "CHAP avoids sending the password, but a captured challenge and response can still be guessed offline.",
+                "Predictable provider-assigned password patterns make CHAP far weaker than it looks.",
+                "Replacing an ISP router may require matching the VLAN tag and MAC address as well as the login.",
+                "Physical access to the device is the main precondition, which shapes how serious this is as a risk."
+            ],
+            "terms": [
+            ],
+            "title": "Finding your ISP router's credentials",
+            "topic": "Other",
+            "url": "https://xetera.dev/article/finding-your-isp-routers-credentials",
+            "why": "A beginner-friendly, hands-on look at how a home router logs in to its provider, and why old authentication protocols give so little protection."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Hacker News · 735 points",
+            "practice": [
+                "Read the NSA advisory yourself, then separate statements it makes from conclusions the author infers.",
+                "Make a cryptographic inventory of a test project or your own server, listing where each key exchange and signature algorithm is used.",
+                "On machines you own, check which key exchange your SSH and TLS connections actually negotiate.",
+                "Read the ML-KEM standard (FIPS 203) overview and compare its key and message sizes with those of X25519.",
+                "Write a short migration plan for a home lab that orders changes by exposure to record-now, decrypt-later."
+            ],
+            "questions": [
+                {
+                    "answer": "Recorded encrypted traffic can be decrypted later if the key exchange falls, while forging a signature only helps while the key is still trusted.",
+                    "question": "Why does the author prioritize key exchange over signatures?"
+                },
+                {
+                    "answer": "The advisory's context points to AI-driven discoveries and mentions no quantum computing progress.",
+                    "question": "Why does the author suspect a classical rather than a quantum attack?"
+                },
+                {
+                    "answer": "ML-KEM for key exchange and ML-DSA for signatures.",
+                    "question": "Which algorithms does the author consider the right destination?"
+                },
+                {
+                    "answer": "Limited: it is described as hastily drafted and reads between the lines of the advisory.",
+                    "question": "How much certainty does the post claim?"
+                }
+            ],
+            "source": "words.filippo.io (Filippo Valsorda)",
+            "summary": "The NSA published an advisory urging an immediate transition to post-quantum cryptography. Valsorda wrote a quick analysis of what its wording and omissions imply.\n\nTheir reading is that 256-bit elliptic curves, including P-256 and the Curve25519 family, are likely broken or much weaker than believed. The argument rests on which algorithms the advisory wants inventoried and which interim options it tolerates, such as P-384 and larger RSA keys. Because no quantum progress is mentioned and the disclosure is tied to AI companies, Valsorda infers a classical attack that is currently expensive but could improve. They consider the recent theoretical lattice result no practical threat, and ML-KEM and ML-DSA sound.\n\nThe advice is to move key exchange to ML-KEM hybrids now, accelerate the move to ML-DSA for authentication, use P-384 or RSA 3072 only as stopgaps, and prepare contingency plans. The author calls the post hastily drafted and promises fuller guidance later, so treat the conclusions as informed interpretation, not confirmed fact.",
+            "tags": [
+                "post-quantum",
+                "elliptic curves",
+                "migration"
+            ],
+            "takeaways": [
+                "What an advisory leaves out of its approved list can be as informative as what it says.",
+                "The claim that 256-bit curves are weakened is the author's inference, not a published result.",
+                "Key exchange comes first because traffic recorded today can be decrypted later.",
+                "A hybrid such as X25519MLKEM768 combines a classical and a post-quantum exchange.",
+                "Authentication migration is slower because certificates and trust infrastructure must change.",
+                "P-384 and larger RSA keys are presented only as temporary fallbacks.",
+                "A theoretical lattice speedup is different from a practical break of deployed parameters.",
+                "Cryptographic agility and contingency plans matter when the threat picture can change within weeks."
+            ],
+            "terms": [
+            ],
+            "title": "What to Make of the NSA Advisory",
+            "topic": "Security",
+            "url": "https://words.filippo.io/nsa-advisory/",
+            "why": "A cryptography engineer reads a very unusual advisory closely and turns it into migration priorities, while saying which parts are inference."
+        },
+        {
+            "category": "Web",
+            "level": "Middle",
+            "popularity": "Published Dec 2 on PortSwigger Research, newest on its research page; no vote count seen",
+            "practice": [
+                "In a local test page you own, compare how a sanitizer library and your browser build the element tree from the same malformed but harmless markup.",
+                "Read the HTML specification sections on character references, comments and foreign content.",
+                "Review the allowed attribute list of a sanitizer used in your own project and justify each entry that can affect the surrounding page.",
+                "Work through the DOM clobbering and mutation XSS labs on PortSwigger's Web Security Academy.",
+                "Add a strict content security policy to a test application and observe in the console what it blocks."
+            ],
+            "questions": [
+                {
+                    "answer": "Injected elements with certain names or ids shadow properties that page scripts expect to be something else, changing their behavior without injecting script.",
+                    "question": "What is DOM clobbering?"
+                },
+                {
+                    "answer": "The browser parses the output again, so output written in a form it interprets differently can produce a structure the sanitizer never checked.",
+                    "question": "Why is serialization a risk even when parsing was correct?"
+                },
+                {
+                    "answer": "They switch the parser into different rules, so the same element can be harmless text in one context and active markup in another.",
+                    "question": "Why do SVG and MathML cause trouble?"
+                },
+                {
+                    "answer": "No. Each technique lists only the affected libraries, and one depends on a non-default setting.",
+                    "question": "Did every technique break all tested libraries?"
+                }
+            ],
+            "source": "portswigger.net (Gareth Heyes)",
+            "summary": "Heyes tested fifteen popular HTML sanitizers, among them DOMPurify, sanitize-html, jsoup, Bleach, Ammonia, Loofah and AntiSamy. Each finding applies only to some of them.\n\nSome issues need no script at all: allowed attributes let untrusted markup shadow built-in document properties, point labels at controls elsewhere on the host page, or create editable regions that can be abused to leak page data through styling. Others are parser mismatches, such as oversized character references that overflow in a sanitizer but are replaced by the browser, serialization that leaves an element open, comment rewriting that creates a new way out of a comment, and differences in how foreign content like SVG and MathML is parsed, including a Safari-specific case. Heyes also examines newer browser features that open fresh mutation and style-based leak paths.\n\nThe conclusion is that HTML sanitizers are in better shape than SVG ones, but gaps remain wherever the sanitizer and the browser read the same bytes differently.",
+            "tags": [
+                "HTML sanitizers",
+                "XSS",
+                "parser differentials"
+            ],
+            "takeaways": [
+                "A sanitizer is only as safe as its agreement with the browser that renders its output.",
+                "Markup can be harmful without running script, by interfering with the surrounding page.",
+                "Allowing name, id, for or contenteditable attributes has security consequences.",
+                "The browser's error recovery can duplicate elements and change what page scripts see.",
+                "Numeric overflow while decoding character references can make a filter and a browser see different text.",
+                "Any rewrite performed after parsing needs to be checked for newly created dangerous sequences.",
+                "New browser features can invalidate assumptions that older sanitizers were built on.",
+                "Defense in depth, such as a strict content security policy, covers gaps a sanitizer misses."
+            ],
+            "terms": [
+            ],
+            "title": "HyperText Mischief Language",
+            "topic": "Security",
+            "url": "https://portswigger.net/research/hypertext-mischief-language",
+            "why": "It shows across fifteen sanitizers how small disagreements between a filter's parser and a browser's parser turn safe-looking HTML into something else."
+        },
+        {
+            "category": "Malware",
+            "level": "Senior",
+            "popularity": "Published Dec 1; picked up the next day by Cyber Security News and CyberPress; no vote count seen",
+            "practice": [
+                "Turn the report's host indicators into hunting hypotheses and test them for false positives against logs from your own test machine.",
+                "In an isolated virtual machine, record the normal process tree of your browser so unusual parents or terminations stand out.",
+                "Read documentation on Chromium App-Bound Encryption and explain what it protects against and what it does not.",
+                "Study the idea of API hashing and practice recognizing it in a benign program you compiled yourself, using a disassembler.",
+                "Review which persistence locations your own logging covers, comparing them with those the report lists.",
+                "Practice classic unpacking and reflective loading analysis on training challenges from a platform such as crackmes.one inside an isolated lab."
+            ],
+            "questions": [
+                {
+                    "answer": "Mostly an HVNC remote access tool, and in three builds an injector with a browser and wallet stealer.",
+                    "question": "What are the two payload types the crypter delivered?"
+                },
+                {
+                    "answer": "It makes the module harder to recognize and reconstruct from a memory dump.",
+                    "question": "Why does the loader wipe the payload's header shortly after start?"
+                },
+                {
+                    "answer": "The command servers use short-lived domains, so behavioral and fingerprint-based detections last longer.",
+                    "question": "Why are domain blocklists a weak defense here?"
+                },
+                {
+                    "answer": "It lets it request the App-Bound key as the browser would, and then read protected cookies and logins.",
+                    "question": "What is the role of the stealer's presence inside the real browser process?"
+                }
+            ],
+            "source": "research.openanalysis.net (OALABS Research)",
+            "summary": "OALABS analyzed 41 builds of a crypter seen from July to November 2026, building on earlier work by Malbear Labs that named the family. Victims run a large executable posing as a cracked utility or similar download, and Vidar was also seen delivering it. Of the builds, 38 carried a hidden-desktop remote access tool (HVNC) and 3 carried an injector with a browser and wallet stealer.\n\nThe layers decrypt and reflectively load one another, resolve functions by hash, suppress Windows event tracing and wipe headers to hinder memory analysis. The HVNC uses indirect syscalls, spoofed call stacks and its own TLS client. It lets an operator drive a copy of the victim's browser unseen, while the stealer runs inside the real browser process to get at data protected by App-Bound Encryption.\n\nThe analysts unpacked samples, reimplemented string decryption, compared versions and used sandbox and partner data. They traced three major versions in about five months and published network, host and file indicators. They note limits: few stealer samples, some conclusions from static analysis only, and short-lived domains.",
+            "tags": [
+                "HVNC",
+                "infostealer",
+                "loader analysis"
+            ],
+            "takeaways": [
+                "Fake cracked software remains an effective delivery route, and one malware family can also deliver another.",
+                "Comparing many builds reveals which traits are stable and which change per build or version.",
+                "A hidden desktop lets an operator use the victim's own browser session without anything visible on screen.",
+                "Browser cookie protections tied to the application can be sidestepped by code operating from inside or through the browser itself.",
+                "A custom TLS stack avoids common monitoring points but leaves a distinctive network fingerprint.",
+                "Behavior such as browsers with unexpected parents or odd local debugging requests outlasts domain indicators.",
+                "Reimplementing a string decryption routine turns an opaque sample set into comparable data.",
+                "Stated limits, such as a small stealer sample, tell you how far each conclusion can be trusted."
+            ],
+            "terms": [
+            ],
+            "title": "PavokwiLoader",
+            "topic": "Security",
+            "url": "https://research.openanalysis.net/pavokwiloader/hvnc/rat/stealer/loader/2026/12/01/pavokwiloader.html",
+            "why": "A deep comparison of dozens of builds that shows how a loader, a hidden-desktop access tool and a browser stealer fit together, with usable detection signals."
+        },
+        {
+            "category": "Red Team",
+            "level": "Senior",
+            "popularity": "Published Dec 2, newest threat research post on the Huntress blog; no vote count seen",
+            "practice": [
+                "Draw the trust graph of a fictional organization and mark which deployments are exposed if each key is stolen.",
+                "Read Microsoft's documentation on AD RMS trusted user and publishing domains and compare their stated purposes with the article's findings.",
+                "In an isolated lab you built yourself, review the default trust settings and record which ones you would tighten and why.",
+                "Design in prose a detection that compares the authenticated account with the certificate identity, and list likely benign mismatches.",
+                "Write a recovery runbook for a compromised root key in your own test environment, including how protected content would be migrated."
+            ],
+            "questions": [
+                {
+                    "answer": "A user domain trust imports a partner's public certificate to honor its identities, while a publishing domain trust imports the private key to license the partner's content.",
+                    "question": "How do the two AD RMS trust types differ?"
+                },
+                {
+                    "answer": "The trusting side accepts any identity signed under the partner's key, and the attacker held that key.",
+                    "question": "Why did the forgery work with only the user domain trust?"
+                },
+                {
+                    "answer": "An enterprise-wide cascade across many trusts, and a demonstration of the reverse direction.",
+                    "question": "What did the author leave untested?"
+                },
+                {
+                    "answer": "Standing up a new deployment and migrating content, since the certificate cannot be rotated in place.",
+                    "question": "What does recovery from a stolen licensor key require?"
+                }
+            ],
+            "source": "huntress.com (Andrew Schwartz)",
+            "summary": "This part of a series on Active Directory Rights Management Services asks what happens beyond a deployment whose licensor private key has been stolen. AD RMS has two trust types: a Trusted User Domain imports only a partner's public certificate and accepts identities it issued, while a Trusted Publishing Domain shares the private key.\n\nIn a two-deployment lab, an identity forged with one side's stolen key was accepted by the other, which issued a license and let a protected document open. It still worked with only the public user-domain trust in place. Restricting trusted email domains rejected some forgeries, but not all when trust in security identifiers was enabled. An outdated trust failed closed. The author did not test a cascade across many trusts and only inferred the reverse direction.\n\nRecommendations include keeping trusts few and narrowly scoped, leaving identifier trust off, protecting exported key files, and alerting when the authenticated caller differs from the identity on the certificate. Recovery from a stolen key means building a new deployment and migrating content.",
+            "tags": [
+                "Active Directory",
+                "AD RMS",
+                "trust relationships"
+            ],
+            "takeaways": [
+                "Trusting a partner's public certificate means trusting everyone who holds the matching private key.",
+                "A trust that shares no secrets can still carry a compromise from one deployment to another.",
+                "Default trust settings that accept every email domain deserve review.",
+                "Scoping reduces what a forged identity can claim but does not remove the risk.",
+                "Exported key files protected by weakly derived passwords can be attacked offline.",
+                "Hardware security modules do not help once a key has already been extracted.",
+                "A mismatch between who authenticated and whose identity is on the certificate is a useful detection signal.",
+                "Plan recovery in advance when a root key cannot be rotated in place."
+            ],
+            "terms": [
+            ],
+            "title": "AD RMS Part 3: The Forgery Crosses the Trust",
+            "topic": "Security",
+            "url": "https://www.huntress.com/blog/ad-rms-the-forgery-crosses-the-trust",
+            "why": "It tests in a lab how far one stolen licensing key can reach across trust relationships, then gives concrete hardening and detection advice."
+        }
+    ]
+}
