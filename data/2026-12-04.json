@@ -1,0 +1,301 @@
+{
+    "date": "2026-12-04",
+    "generatedAt": "2026-12-04T08:35:36",
+    "items": [
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Featured in The Hacker News ThreatsDay roundup; no vote count seen for this post",
+            "practice": [
+                "Read the public source of NVIDIA's open kernel modules and compare the creation and removal paths for mappings in a vulnerable and a fixed release.",
+                "On paper, draw a doubly linked list with head and tail pointers and trace what happens when an element with empty links is removed.",
+                "In a disposable virtual machine you own, study kernel memory-safety tooling such as KASAN and read how it reports a use-after-free.",
+                "Inventory the GPU nodes in your own lab or test cluster, record driver versions and compare them with the fixed releases in NVIDIA's bulletin.",
+                "Review which workloads in your own test cluster get GPU device access and write down which of them you would not trust with host-level reach.",
+                "Review another cleanup routine in an open source project and check that each conditional step in setup has a matching condition in teardown."
+            ],
+            "questions": [
+                {
+                    "answer": "The creation path skips adding a mapping to the context list when the context is the resource itself, but the cleanup path lacks the same check. Removing the never-inserted node corrupts the list and leads to a use-after-free.",
+                    "question": "What is the root cause of the vulnerability?"
+                },
+                {
+                    "answer": "The ability to run unprivileged code that can open the NVIDIA control and GPU device files, which a standard GPU pod already has. The described chain also relies on System V IPC support and a large address space.",
+                    "question": "What access does an attacker need inside a pod?"
+                },
+                {
+                    "answer": "Exploit binaries are trivial to rename or rebuild, and a credential change is seen only after the damage. The heap shaping needs an abnormal volume of a particular request that benign CUDA workloads did not issue in their measurements.",
+                    "question": "Why do the authors prefer rate-based detection of driver requests over matching binaries or watching for root changes?"
+                },
+                {
+                    "answer": "The chain was validated on specific kernels, was less reliable on a newer one and needs a reboot between runs. The detection heuristic describes measured behavior and may miss slower pacing.",
+                    "question": "What limits the reliability or detectability claims?"
+                }
+            ],
+            "source": "stealthium.io (Rafael David Tinoco and Andrew Adiletta, Stealthium)",
+            "summary": "Stealthium analyses a use-after-free in NVIDIA's open GPU kernel modules. The driver tracks each memory mapping on two lists. When a mapping is created, insertion into the context list is skipped if the context is the resource itself, but the cleanup routine does not repeat that check. It removes a node that was never inserted, the zeroed pointers damage the list, and the context is later freed while mappings still refer to it. The fix is a single condition that mirrors the creation path.\n\nThe original bug was presented at DEF CON 34 by Daniel Cohen Hillel and Noam Trobishi without the exploitation method. Stealthium built its own six-stage chain and describes it conceptually: reclaim the freed memory, steer the list removal logic, leak kernel addresses, position a mapping structure predictably, turn one aimed pointer write into a mapping of a large range of physical memory, and then change process credentials to become root on the host.\n\nThe only access needed is what a normal GPU pod already has: the ability to open the NVIDIA device files. NVIDIA has released fixed drivers. The authors also propose detection based on the unusual rate of one kind of driver request that the heap shaping requires, and they are open about reliability limits on some kernels.",
+            "tags": [
+                "linux-kernel",
+                "use-after-free",
+                "containers"
+            ],
+            "takeaways": [
+                "A cleanup path must mirror every condition of the creation path, or it may undo work that never happened.",
+                "Removing a never-inserted node from an intrusive linked list can corrupt the whole list when its pointers are zeroed.",
+                "Giving a container a GPU also gives it a large, complex piece of the host kernel to talk to.",
+                "The chain needs no privileged container, host process namespace or host network access.",
+                "The fixed Linux driver releases are 580.178.04, 595.91.07, 610.57.04 and 615.71.09 or later in their branches, with separate fixes for vGPU and Windows.",
+                "Heap shaping leaves a behavioral trace that is harder to disguise than a binary name or hash.",
+                "Detecting the change to root happens too late, so detection should target earlier stages.",
+                "A rate threshold can be evaded by an attacker who slows down, so it complements patching and does not replace it."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-416",
+                    "kind": "weakness",
+                    "name": "Use After Free",
+                    "text": "The product reuses or references memory after it has been freed. At some point afterward, the memory may be allocated again and saved in another pointer, while the original pointer references a location somewhere within the new allocation. Any operations using the original pointer are no longer valid because the memory \"belongs\" to the code that operates on the new pointer.",
+                    "url": "https://cwe.mitre.org/data/definitions/416.html"
+                }
+            ],
+            "title": "One Condition Short: Unprivileged GPU Pod to Host Root via CVE-2026-47597",
+            "topic": "Security",
+            "url": "https://stealthium.io/blog/one-condition-short-cve-2026-47597",
+            "why": "It shows in depth how one missing condition in a kernel driver's cleanup path can break the isolation of an ordinary GPU container."
+        },
+        {
+            "category": "Crypto",
+            "level": "Junior",
+            "popularity": "Lobsters · 13 points",
+            "practice": [
+                "Using a small textbook elliptic curve on paper, compute multiples of a base point and see how a public key with a tiny private value can be recognized.",
+                "Study the baby-step giant-step algorithm from a cryptography textbook and explain in your own words why it needs roughly the square root of the range in work and memory.",
+                "Install badkeys in your own environment and run it on keys you generated yourself to learn what it reports.",
+                "Read the documentation of badkeys and paranoid_crypto and make a table of which weaknesses each one checks.",
+                "Solve small discrete logarithm and weak-key challenges on a legal platform such as CryptoHack.",
+                "Inspect certificates from your own test certificate authority and note the algorithm, curve and key usage fields."
+            ],
+            "questions": [
+                {
+                    "answer": "Their private values on the P-384 curve were tiny, including one equal to 4, with others fitting in one byte. That made the private keys trivial to recover from the public keys.",
+                    "question": "What was wrong with the affected keys?"
+                },
+                {
+                    "answer": "A researcher ran Google's paranoid_crypto tool, which checks for small private elliptic-curve keys, against certificates in the CCADB database. It flagged the eMudhra certificates and he reported them to browser root programs.",
+                    "question": "How were the keys eventually discovered?"
+                },
+                {
+                    "answer": "The proposed small-key check was acknowledged but not implemented, and the blocklist did not include small-value ECDSA keys of that kind. The author's attention had moved to other work, especially RSA.",
+                    "question": "Why did badkeys not catch them earlier?"
+                },
+                {
+                    "answer": "Whoever holds its private key can create certificates that browsers trust, which enables impersonating websites until the certificate is distrusted or blocked.",
+                    "question": "Why is a compromised issuing certificate so serious?"
+                }
+            ],
+            "source": "blog.hboeck.de (Hanno Böck)",
+            "summary": "Hanno Böck, author of the weak-key detection tool badkeys, looks back at the eMudhra incident, in which private keys of several issuing certificate authorities turned out to be tiny numbers. The keys used the P-384 elliptic curve; one private value was 4 and the others fit in a single byte. Anyone who found them could issue trusted web certificates.\n\nThe post lists the missed chances. An issue filed in November 2025 proposed checking for small private elliptic-curve keys. The author had a script producing keys for small values, and even had one affected key on his laptop, but did not add those values to the blocklist. A later suggestion to use generic discrete logarithm algorithms was postponed while he worked on RSA, where he found keys with a suspiciously small private exponent. Test keys with tiny values from BoringSSL were in the blocklist, but only in a related key category.\n\nGoogle's older paranoid_crypto tool already contained a suitable check. In October 2026 a researcher ran it against the public database of CA certificates, which immediately flagged the eMudhra certificates. The author has since added one-byte private values for common curves to badkeys.",
+            "tags": [
+                "ecc",
+                "webpki",
+                "weak-keys"
+            ],
+            "takeaways": [
+                "An elliptic-curve public key is safe only if the private number is chosen randomly from an enormous range.",
+                "A tiny private value can be recovered by simply trying candidates, no matter how strong the curve is.",
+                "Baby-step giant-step finds moderately small private values far faster than trying them one by one.",
+                "A simple blocklist of known-bad keys can catch failures that no one expects a real authority to make.",
+                "Public certificate databases let anyone audit the keys of certificate authorities.",
+                "A capable check is of little use if users of a tool do not know it exists, so documentation matters.",
+                "Test keys from public libraries are worth blocklisting for every algorithm that can use them.",
+                "Hindsight makes the path to a finding look far more obvious than it was."
+            ],
+            "terms": [
+                {
+                    "id": "T1552.004",
+                    "kind": "technique",
+                    "name": "Private Keys",
+                    "text": "Adversaries may search for private key certificate files on compromised systems for insecurely stored credentials. Private cryptographic keys and certificates are used for authentication, encryption/decryption, and digital signatures. Common key and certificate file extensions include: .key, .pgp, .gpg, .ppk, .p12, .pem, .pfx, .cer, .p7b, .asc.",
+                    "url": "https://attack.mitre.org/techniques/T1552/004"
+                }
+            ],
+            "title": "How I almost found the eMudhra d=4 Private Key",
+            "topic": "Security",
+            "url": "https://blog.hboeck.de/archives/910-How-I-almost-found-the-eMudhra-d4-Private-Key.html",
+            "why": "A readable, honest account of how a catastrophically weak certificate authority key could have been spotted much earlier with a simple check."
+        },
+        {
+            "category": "OSINT",
+            "level": "Middle",
+            "popularity": "Hacker News · 117 points",
+            "practice": [
+                "Export your own game history from a chess site and chart your think times by move number to see whether you have recognizable habits.",
+                "Using only your own accounts or data from consenting friends, test whether simple timing histograms can tell the players apart.",
+                "Take any dataset you own with timestamps and compare accuracy under a random split and a time-ordered split.",
+                "Write a short threat model listing other behavioral signals that could link your own pseudonymous accounts and how you would blur them.",
+                "Read about additive-margin softmax and cosine scoring in face or speaker recognition literature and relate them to this design."
+            ],
+            "questions": [
+                {
+                    "answer": "Enrolment averages vectors from a player's earlier games into a reference fingerprint. Identification builds a query from later games and picks the most similar fingerprint.",
+                    "question": "What is the difference between enrolment and identification in this experiment?"
+                },
+                {
+                    "answer": "They mix games from the same period into both sides, so temporary conditions and habits leak across. A time-ordered split better reflects identifying someone from new activity.",
+                    "question": "Why do random train and test splits overstate performance?"
+                },
+                {
+                    "answer": "Moves alone beat the clock alone overall, and combining them reached roughly three quarters top-1 accuracy. The clock carried relatively more of the signal late in games.",
+                    "question": "Which signal was stronger, moves or clock, and what did combining them do?"
+                },
+                {
+                    "answer": "Adding a random delay of up to a fraction of a second to each move, which cost a few seconds per game and cut clock-only identification dramatically in a random-split test.",
+                    "question": "What defense did the author test?"
+                }
+            ],
+            "source": "healeycodes.com (Andrew Healey)",
+            "summary": "The author asks whether 20 blitz games are enough to pick out a player among about 1,490 titled Chess.com players the model never saw in training. Each move is described by clock features such as think time and remaining time, board features and an embedding of the move. A small transformer turns each game into a vector, the vectors of many games are averaged into a fingerprint, and the closest match by cosine similarity wins.\n\nOn a time-ordered split, clock data alone identified the right player about 34% of the time, moves alone about 52% and both together about 76%, against a chance level below 0.1%. Fingerprints faded slowly over years. Linking accounts between Lichess and Chess.com worked for about half of a small set of known pairs when moves and clock were combined, while clock data needed correction for strong site-specific effects.\n\nThe author also shows that random splits inflate results considerably, and that adding a small random delay to each move sharply reduces clock-based identification. Limits include the small cross-site sample and a focus on titled players in one time control.",
+            "tags": [
+                "deanonymization",
+                "behavioral-biometrics",
+                "privacy"
+            ],
+            "takeaways": [
+                "Behavioral traces such as timing can act as an identifier even when names and accounts differ.",
+                "Learning an embedding lets a model recognize people it never saw during training, much like face recognition.",
+                "Combining independent signals identifies far better than either one alone.",
+                "Splitting data by time is essential, because random splits leak habits from the same period and inflate accuracy.",
+                "Excluding shared opponents between enrolment and query games removes an easy shortcut.",
+                "Platform-specific timing artifacts can hide a person's habits until they are corrected for.",
+                "A small random delay per move greatly weakened clock-only identification in the author's test.",
+                "Small cross-site samples come with wide uncertainty and should be read cautiously."
+            ],
+            "terms": [
+            ],
+            "title": "Fingerprinting Chess Players by Their Move Timings",
+            "topic": "Security",
+            "url": "https://healeycodes.com/fingerprinting-chess-players-by-their-move-timings",
+            "why": "A carefully controlled experiment showing that behavior alone, including how long you think before each move, can identify a person across accounts."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Junior",
+            "popularity": "Hacker News · 9 points; cited in a Datadog Security Labs Pulse note",
+            "practice": [
+                "In a deliberately vulnerable lab such as the server-side request forgery exercises in PortSwigger Web Security Academy, study why text-based address filters fail.",
+                "Review the design of an outbound request feature in your own test application and describe where resolution and validation happen relative to the connection.",
+                "Using synthetic or your own web server logs, group requests by source address, email domain and callback host and see which clusters appear.",
+                "In a cloud test account you own, check that metadata access is hardened and that audit logs would show attempts to use stolen credentials.",
+                "Write a short detection and response plan for a burst of new accounts probing unknown routes in your own service."
+            ],
+            "questions": [
+                {
+                    "answer": "The validator resolved hostnames at connection time and blocked private and link-local destinations, so a name could not look public during the check and then lead to an internal address during the fetch.",
+                    "question": "Why did DNS rebinding fail against the outbound URL validation?"
+                },
+                {
+                    "answer": "They linked the accounts through shared source addresses, disposable email domains and callback hosts, since no single account showed the full picture.",
+                    "question": "How did defenders see one campaign behind many accounts?"
+                },
+                {
+                    "answer": "It keeps an operator-defined goal, a set of facts and a set of intents. Each task cites earlier facts and writes its conclusion back as a new fact for later tasks.",
+                    "question": "How does the described harness organize an attack?"
+                },
+                {
+                    "answer": "Only one workspace kept its complete task graph, parts rely on the agent's compressed notes, and the operator's final purpose is unknown.",
+                    "question": "What uncertainty remains in the analysis?"
+                }
+            ],
+            "source": "perplexity.ai (Perplexity)",
+            "summary": "Perplexity describes detecting and containing an LLM-driven attacker in late October and early November 2026 that was after cloud credentials able to call AI models. The attacker rotated disposable accounts, proxies and callback domains, and tried server-side request forgery, object storage guessing, API route discovery and cross-tenant access. The company reports that no internal services, customer data or platform secrets were reached. The post also showcases the company's own agent product, so read it with that in mind.\n\nDefense relied on outbound address validation applied at connection time, authorization checks and log analysis that grouped many throwaway accounts into one campaign through shared addresses, email domains and callback hosts.\n\nAn exposed attacker server revealed an open source agent harness that stores a campaign as a graph of observed facts and tasks derived from them. In one campaign against another company it created hundreds of tasks in under a day and returned to earlier dead ends to find new directions. Perplexity notified the other targeted companies. It notes that only one full task graph survived and that the agent's own notes may be inaccurate.",
+            "tags": [
+                "incident-response",
+                "ssrf",
+                "ai-agents"
+            ],
+            "takeaways": [
+                "Strong basic controls can stop an automated attacker even when it is persistent and fast.",
+                "URL validation must check the address actually connected to, or DNS rebinding can slip past it.",
+                "Internal addresses can be written in many forms, so filters should work on the resolved address and not on the text.",
+                "When attackers rotate accounts, correlation on shared infrastructure reveals the campaign.",
+                "Cloud audit logs help confirm whether blocked-looking activity truly never reached internal systems.",
+                "Agent harnesses keep failed results and reuse them, so a dead end is not the end of an automated campaign.",
+                "Credentials able to invoke paid AI models are now a target of their own.",
+                "An attacker's exposed server can reveal other victims, and warning them quickly matters."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-275",
+                    "kind": "pattern",
+                    "name": "DNS Rebinding",
+                    "text": "An adversary serves content whose IP address is resolved by a DNS server that the adversary controls. After initial contact by a web browser (or similar client), the adversary changes the IP address to which its name resolves, to an address within the target organization that is not publicly accessible. This allows the web browser to examine this internal address on behalf of the adversary.",
+                    "url": "https://capec.mitre.org/data/definitions/275.html"
+                },
+                {
+                    "id": "CWE-918",
+                    "kind": "weakness",
+                    "name": "Server-Side Request Forgery",
+                    "text": "The web server receives a URL or similar request from an upstream component and retrieves the contents of this URL, but it does not sufficiently ensure that the request is being sent to the expected destination.",
+                    "url": "https://cwe.mitre.org/data/definitions/918.html"
+                }
+            ],
+            "title": "How Perplexity defended against an autonomous AI attacker",
+            "topic": "Security",
+            "url": "https://www.perplexity.ai/hub/blog/how-perplexity-defended-against-an-autonomous-ai-attacker",
+            "why": "A concrete incident account showing that ordinary controls held against an agent-driven campaign, with a rare look at how the agent organized its work."
+        },
+        {
+            "category": "Cloud Security",
+            "level": "Middle",
+            "popularity": "No vote count seen; listed first among recent articles on Datadog Security Labs",
+            "practice": [
+                "In a test tenant you own with suitable licensing, list every access package, its resources, its eligible population and whether approval is required.",
+                "Draw a graph for that tenant showing who can change each eligible group or the attributes behind its membership rules.",
+                "Review your test tenant's audit logs after making a harmless policy change and note which events would support a detection.",
+                "Read Microsoft's documentation on entitlement management roles and lifecycle workflows and mark which roles you would treat as highly privileged.",
+                "Write a review checklist for new access packages covering approval, expiry, eligibility sources and ownership."
+            ],
+            "questions": [
+                {
+                    "answer": "Packages that require no approval, because a request is then fulfilled without any human review.",
+                    "question": "What setting makes the demonstrated paths especially dangerous?"
+                },
+                {
+                    "answer": "If a dynamic group rule depends on such a property, changing it can place the user in a group that is eligible for a privileged package.",
+                    "question": "How can a seemingly harmless permission to update basic user properties lead to privilege?"
+                },
+                {
+                    "answer": "They can still modify ordinary groups and user attributes, which may determine who is eligible to request a package that leads to a privileged role.",
+                    "question": "Why do lifecycle workflows matter if they cannot modify role-assignable groups?"
+                },
+                {
+                    "answer": "They can create or alter a package that includes it, loosen its approval rules or assign it to themselves.",
+                    "question": "What can catalog or package managers do when a catalog holds a privileged resource?"
+                }
+            ],
+            "source": "securitylabs.datadoghq.com (Katie Knowles, Datadog)",
+            "summary": "The article studies Entra ID Governance access packages, which bundle roles, groups and application access that users can request. The key weak setting in the demonstrated paths is a package that is granted without approval.\n\nThe simplest case is a compromised user who is already eligible. Others become eligible indirectly: by changing a user attribute that feeds a dynamic group rule, by owning a group named in a policy, or by controlling the blueprint of an eligible agent identity. People with catalog or package management roles can create a self-service package containing a privileged group, or assign existing packages to themselves and bypass the approval flow.\n\nFurther paths use connected external organizations and lifecycle workflows. Workflows cannot add members to role-assignable groups, but they can change ordinary groups or user attributes that decide who may request a privileged package. Defensive guidance is deferred to a follow-up post.",
+            "tags": [
+                "entra-id",
+                "identity",
+                "privilege-escalation"
+            ],
+            "takeaways": [
+                "Eligibility to request access is itself a privilege and should be reviewed like a role assignment.",
+                "A privileged package without approval turns a compromised eligible user into a privileged one.",
+                "Anything that controls membership of an eligible group indirectly controls the access behind it.",
+                "Dynamic group rules based on editable attributes let attribute editors influence authorization.",
+                "Package management roles can be as sensitive as the strongest resource in their catalog.",
+                "Direct assignment by management roles can bypass the request and approval process entirely.",
+                "Protection on role-assignable groups does not cover ordinary groups that gate eligibility.",
+                "Non-human identities and their owners belong in the same access analysis as users."
+            ],
+            "terms": [
+            ],
+            "title": "Age of Entitlement: Attacking Entra's access packages",
+            "topic": "Security",
+            "url": "https://securitylabs.datadoghq.com/articles/entra-access-packages-part-2-escalations/",
+            "why": "It maps how a governance feature meant to control access can become a quiet route to highly privileged roles."
+        }
+    ]
+}
