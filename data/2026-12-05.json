@@ -1,0 +1,302 @@
+{
+    "date": "2026-12-05",
+    "generatedAt": "2026-12-05T11:05:45",
+    "items": [
+        {
+            "category": "Malware",
+            "level": "Junior",
+            "popularity": "No vote count seen · published Dec 4, listed on the 0dayfans aggregator",
+            "practice": [
+                "Audit the extensions in your own browser: for each, write down what it can read according to its permissions and whether its purpose justifies that.",
+                "Write a tiny harmless extension of your own in a throwaway browser profile and observe how the permission prompts change as you widen host access.",
+                "In a virtual machine you control, take a baseline of autorun entries, URI handlers and listening ports, install some benign software, and practice spotting what changed.",
+                "Using only your own browser's developer tools on a test site you run, compare which cookies page scripts can see with and without the HttpOnly flag.",
+                "Draft a one-page guide for a family explaining why a tool that asks for Developer mode or a pasted command should be refused."
+            ],
+            "questions": [
+                {
+                    "answer": "It makes the victim install the code personally and avoids Chrome Web Store review, so the main gatekeeper never sees the extension.",
+                    "question": "Why does the sideloading step matter so much in this campaign?"
+                },
+                {
+                    "answer": "A valid session cookie represents an already authenticated session, so replaying it can give access without the password or a one-time code.",
+                    "question": "Why would an operator want cookies rather than only passwords?"
+                },
+                {
+                    "answer": "It reads browser cookie databases and serves the results only locally, while the extension uploads them. Network monitoring therefore sees the browser sending data, not an unknown program.",
+                    "question": "What role does the native cookie helper play, and why is that design awkward for defenders?"
+                },
+                {
+                    "answer": "An accidentally packaged agent instruction file, comments that read as machine-generated, and a note about recreating a competitor's page design.",
+                    "question": "What evidence pointed to AI-assisted development?"
+                },
+                {
+                    "answer": "Roblox has many young users, and on a shared family computer one install can expose the parents' accounts as well.",
+                    "question": "Why is the audience a particular concern?"
+                }
+            ],
+            "source": "research.checkpoint.com (Alexey Bukhteyev, Check Point Research)",
+            "summary": "Check Point Research traced a campaign in which YouTube videos advertise Roblox tools such as multi-account managers, shader enablers and item copiers. The count was 1,075 videos on 334 channels with about 3.57 million views, and more than a third of the videos sat on apparently hijacked channels. Viewers download an archive from a lure site, turn on Developer mode in Chrome and load the extension themselves, which skips Chrome Web Store review.\n\nThe extensions do what they advertise while stealing session cookies (including cookies for AI services), passwords, payment cards, wallet recovery phrases, Discord tokens and more. Some accept tasks from a command server over an encrypted WebSocket. Some also talk users into running a PowerShell command that installs native helpers with persistence, a local cookie collector, or a separate infostealer that also swaps crypto addresses in the clipboard.\n\nThe authors suspect several operators copying one concept, probably with help from AI tools. One package accidentally shipped an instruction file written for an AI coding agent. Most of the extensions went undetected by antivirus products.",
+            "tags": [
+                "infostealer",
+                "browser extensions",
+                "social engineering"
+            ],
+            "takeaways": [
+                "Loading an extension manually in Developer mode removes the store review that would otherwise stand between a user and the code.",
+                "An extension that really delivers the promised feature gives the victim little reason to suspect it.",
+                "Broad host permissions let an extension read cookies that page scripts cannot, including HttpOnly session cookies.",
+                "A stolen session cookie can bypass the password and second factor because the login has already happened.",
+                "AI service and API dashboard sessions are now targets, since an attacker may create keys and run up bills.",
+                "Splitting work between a local collector and the extension makes exfiltration appear to come from the browser itself.",
+                "Asking a user to paste a command to fix a limitation is a social engineering pattern similar to ClickFix.",
+                "Defenders can hunt for unexpected unpacked extensions, new autorun entries, unfamiliar URI handlers and unexplained local listening services."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-188",
+                    "kind": "pattern",
+                    "name": "Reverse Engineering",
+                    "text": "An adversary discovers the structure, function, and composition of an object, resource, or system by using a variety of analysis techniques to effectively determine how the analyzed entity was constructed or operates. The goal of reverse engineering is often to duplicate the function, or a part of the function, of an object in order to duplicate or \"back engineer\" some aspect of its functioning.",
+                    "url": "https://capec.mitre.org/data/definitions/188.html"
+                },
+                {
+                    "id": "T1176.001",
+                    "kind": "technique",
+                    "name": "Browser Extensions",
+                    "text": "Adversaries may abuse internet browser extensions to establish persistent access to victim systems. Browser extensions or plugins are small programs that can add functionality to and customize aspects of internet browsers.",
+                    "url": "https://attack.mitre.org/techniques/T1176/001"
+                },
+                {
+                    "id": "T1684",
+                    "kind": "technique",
+                    "name": "Social Engineering",
+                    "text": "Adversaries may use social engineering techniques to influence users to take actions that result in unauthorized access, approval of changes, disclosure of sensitive information, or execution of adversary-supplied instructions (i.e., introduction of malicious payloads or software), while minimizing technical indicators.",
+                    "url": "https://attack.mitre.org/techniques/T1684"
+                }
+            ],
+            "title": "Hidden Infostealers in Browser Extensions: A YouTube Campaign Targeting Roblox Players",
+            "topic": "Security",
+            "url": "https://research.checkpoint.com/2026/hidden-infostealers-in-browser-extensions-a-youtube-campaign-targeting-roblox-players/",
+            "why": "It is a clear, end-to-end case study of how a harmless-looking browser extension becomes a full infostealer, readable without a reverse-engineering background."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Senior",
+            "popularity": "No vote count seen · published Dec 3 on the Cisco Talos blog",
+            "practice": [
+                "Take web server logs from a lab you run, generate ordinary and noisy traffic yourself, and build a timeline that separates attempts from confirmed success.",
+                "Design an evidence grading scale for your own investigations and apply it to a public incident report, marking each claim as direct, inferred or speculative.",
+                "Take a large log set you own, write down a deterministic reduction plan in prose, then check whether an LLM summary of the reduced data matches the originals.",
+                "Work through a log analysis or threat intelligence room on a legal training platform and write a report that states what could not be confirmed.",
+                "Inventory the internet-facing software in your own environment and record how long each would take to patch after a new advisory."
+            ],
+            "questions": [
+                {
+                    "answer": "The corpus was far too large to hand over raw, and a reproducible reduction made the model's output easier to verify against the original files.",
+                    "question": "Why did Talos preprocess the data deterministically before involving an LLM?"
+                },
+                {
+                    "answer": "Residual prompts or conversation logs were rated highest, while code style and long comments were rated low because they are unreliable on their own.",
+                    "question": "Which evidence did Talos treat as strongest and weakest for AI authorship?"
+                },
+                {
+                    "answer": "Broad campaigns reached many systems with few verified compromises, while campaigns aimed at specific recent vulnerabilities produced more confirmed code execution, though still on a small fraction of targets.",
+                    "question": "How did broad campaigns compare with focused ones?"
+                },
+                {
+                    "answer": "It mostly widened and accelerated scanning and testing, with limited apparent effect on authenticated access, persistence and full compromise.",
+                    "question": "What is the overall assessment of AI's effect on this actor?"
+                }
+            ],
+            "source": "blog.talosintelligence.com (Cisco Talos)",
+            "summary": "Talos worked through 6,360 files from an exposed server belonging to the actor it tracks as UAT-10147: target lists, scripts, dictionaries, logs, packet captures, web shells and privilege escalation tools. Deterministic preprocessing shrank about 15 GB to roughly 1 MB of summaries, then an LLM helped link scripts to logs and build timelines. Researchers checked results against the originals, and judgments about intent and authorship needed much more human review.\n\nThe picture is of very wide scanning with uneven results. Broad campaigns against many technologies produced few verified compromises. Focused campaigns on recently disclosed flaws did better, with confirmed execution on small numbers of hosts relative to the thousands tested. A campaign against a Vietnamese government ArcGIS server tried many routes, but Talos did not confirm successful exploitation by the ArcGIS scripts. A nearly ten-day attempt to factor a 512-bit RSA key also failed.\n\nTalos concludes that AI mainly increased the actor's breadth and speed, with a seemingly limited effect on authenticated access, persistence and full compromise.",
+            "tags": [
+                "threat intelligence",
+                "AI-assisted attacks",
+                "incident reconstruction"
+            ],
+            "takeaways": [
+                "Reducing raw evidence with deterministic processing before using an LLM keeps the model's task small and checkable.",
+                "LLMs were most useful for describing and linking artifacts, while conclusions about intent or authorship still needed people.",
+                "Ranking evidence by strength helps: leftover prompts or conversation logs say far more about AI authorship than coding style or verbose comments.",
+                "A huge target list is not a measure of impact, so separate targeted, attempted and verified compromise.",
+                "Focused campaigns on recently disclosed vulnerabilities succeeded more often than broad opportunistic scanning.",
+                "Patch speed on internet-facing web software matters more as attackers adapt public research faster.",
+                "A collection of probing scripts does not prove a working attack chain.",
+                "Attacker infrastructure left exposed can reveal failures and abandoned paths that victim-side logs would not show."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-233",
+                    "kind": "pattern",
+                    "name": "Privilege Escalation",
+                    "text": "An adversary exploits a weakness enabling them to elevate their privilege and perform an action that they are not supposed to be authorized to perform.",
+                    "url": "https://capec.mitre.org/data/definitions/233.html"
+                }
+            ],
+            "title": "Countering AI with AI: Reconstructing UAT-10147's observed operational attack chain",
+            "topic": "Security",
+            "url": "https://blog.talosintelligence.com/countering-ai-with-ai-reconstructing-uat-10147s-observed-operational-attack-chain/",
+            "why": "It shows how to reconstruct an intrusion set from an exposed attacker server with LLM help while keeping claims tied to evidence, and it measures what AI actually changed for the attacker."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Hacker News · 880 points",
+            "practice": [
+                "Make a two-column table for the article, placing each claim under documented or inferred, and propose one alternative explanation for each inference.",
+                "Read the public CNSA algorithm lists and the earlier Suite B description, and build your own timeline of what changed and when.",
+                "Inventory the keys and certificates on machines you own and note which use 256-bit curves and which are long-lived.",
+                "In a private test setup between two machines of your own, inspect which key exchange gets negotiated and whether it is ephemeral and hybrid.",
+                "Using only paper estimates, compare what attack costs of 2^84 and 2^128 mean for an attacker who must repeat the work per session."
+            ],
+            "questions": [
+                {
+                    "answer": "That the recently announced elliptic curve problem is likely a rediscovery of something the NSA may have known about since around 2015.",
+                    "question": "What is the article's central claim?"
+                },
+                {
+                    "answer": "The curve sizes in CNSA 1.0, the 2015 advice against heavy investment in elliptic curves, and the NSA's position on hybrid post-quantum schemes.",
+                    "question": "What main pieces of evidence does the author offer?"
+                },
+                {
+                    "answer": "Each session uses fresh keys, so breaking one exchange reveals only that session and the attacker must pay the full cost again.",
+                    "question": "Why does forward secrecy limit the damage of an expensive attack?"
+                },
+                {
+                    "answer": "A described and verified attack, or primary evidence of what the NSA knew in 2015. The article provides neither.",
+                    "question": "What is missing that would turn the thesis into an established fact?"
+                }
+            ],
+            "source": "an.dywa.ng",
+            "summary": "After the NSA warned that recent discoveries affect some elliptic curve cryptography in use, the author argues that this is probably not new knowledge: the NSA may have known of a costly but feasible attack on 256-bit curves around 2015, and LLMs able to reproduce it made silence too risky.\n\nThe case is circumstantial. It leans on the 2015 CNSA 1.0 list requiring P-384 while P-256 from the earlier suite disappeared, on the NSA's advice at the time not to invest heavily in moving from RSA to elliptic curves, and on the agency's stance against hybrid schemes. The author also infers that the NSA is confident the weakness does not scale to 384-bit curves.\n\nThe piece presents no attack, proof or measurement. A cost figure of about 2^84 for Curve25519 appears only as speculation cited in a footnote. Treat the conclusion as a hypothesis, not a result.",
+            "tags": [
+                "elliptic curves",
+                "post-quantum",
+                "NSA"
+            ],
+            "takeaways": [
+                "The article is analysis and opinion, and it establishes no new cryptographic result.",
+                "Changes to approved algorithm lists are interesting signals but can have more than one explanation.",
+                "The 2015 CNSA 1.0 list set a higher security level for elliptic curves than for RSA and finite-field Diffie-Hellman.",
+                "With ephemeral key exchange, an expensive per-key attack would have to be repeated for every session, which favors targeting over mass decryption.",
+                "Long-lived keys without forward secrecy are far more attractive targets for any costly attack.",
+                "Hybrid designs combine a classical and a post-quantum algorithm so that a failure in one does not by itself break the exchange.",
+                "When reading claims about secret agency knowledge, list what is documented, what is quoted and what is only inferred."
+            ],
+            "terms": [
+            ],
+            "title": "Did AI rediscover a cryptographic attack NSA had known since 2015?",
+            "topic": "Security",
+            "url": "https://an.dywa.ng/ecc.html",
+            "why": "It is the most discussed argument about this week's elliptic curve alarm, and a good exercise in separating documented history from inference."
+        },
+        {
+            "category": "Other",
+            "level": "Middle",
+            "popularity": "No vote count seen · published Dec 1 on the Quarkslab blog",
+            "practice": [
+                "Create a virtual CAN interface on your own computer, generate sample traffic and learn to filter and decode it.",
+                "Build a very small bench with two microcontroller boards and CAN transceivers, then observe what happens when one node is unpowered or termination is wrong.",
+                "Read an introductory specification summary of CAN and unified diagnostic services and explain arbitration and fault codes in your own words.",
+                "Take a wiring diagram for a device you own and reconstruct the full pinout of one connector, noting where the documentation is ambiguous.",
+                "Plan on paper a bench for one salvaged module you legally own, listing power, bus, ground and the signals you would need to simulate."
+            ],
+            "questions": [
+                {
+                    "answer": "Units hold the vehicle identification number, calibration, cryptographic keys and option settings, so mismatched ones may refuse to communicate or run degraded.",
+                    "question": "Why can mixing control units from different donor vehicles cause trouble?"
+                },
+                {
+                    "answer": "Only the first level was powered. Activity appeared once the second level, including the unit playing the body controller role, was added.",
+                    "question": "Why did the first power-up show silent CAN buses?"
+                },
+                {
+                    "answer": "The local model missed much of the information regardless of prompting, so the remaining units were mapped by hand.",
+                    "question": "What happened with the AI-based pinout extraction?"
+                },
+                {
+                    "answer": "Some physical sensors are not present, and the units flag them until suitable signals are simulated.",
+                    "question": "Why does the working bench still report faults?"
+                }
+            ],
+            "source": "blog.quarkslab.com (Julien Rakotomalala, Quarkslab)",
+            "summary": "Quarkslab built a more or less transportable test bench from the electronics of a 2023 Renault Trucks T480, holding 20 control units compared with 7 on the author's earlier car bench. Parts were bought secondhand, along with the cabin harness, column stalks and dashboard pieces, for a few thousand euros and about 180 kg of delivery.\n\nThe hard part was untangling the harness and reconstructing each unit's pinout from function-oriented wiring diagrams. An attempt to automate that with a local vision and language model over the documentation missed too much, so the author finished 18 units by hand. The units went onto a three-level aluminum frame with custom 3D-printed mounts.\n\nWith only the first level powered the CAN buses stayed silent; the bench came alive after the second level, including a body control unit equivalent, was added. It works, though it reports fault codes for sensors that are absent until their signals are simulated.",
+            "tags": [
+                "automotive",
+                "CAN bus",
+                "hardware"
+            ],
+            "takeaways": [
+                "A bench of real control units allows security research without risking a working vehicle.",
+                "Taking all units from one donor matters because they store vehicle identity, calibration, keys and configuration that may not match across donors.",
+                "Buying the original harness and driver controls avoids having to simulate many inputs.",
+                "Wiring diagrams organized by function force you to assemble each unit's pinout from several documents.",
+                "A local AI pipeline for reading schematics was not reliable enough here, and manual work was needed.",
+                "Silence on a bus may mean a required unit is missing or unpowered rather than that your wiring is wrong.",
+                "Diagnostic fault codes show which sensors the system expects and still needs simulated.",
+                "Trucks include units with no direct car equivalent, such as the tachograph."
+            ],
+            "terms": [
+            ],
+            "title": "How to fit a Truck In a Box",
+            "topic": "Other",
+            "url": "https://blog.quarkslab.com/how-to-fit-a-truck-in-a-box.html",
+            "why": "It is an honest build log of what it takes to get a heavy truck's electronics running on a bench for security research, including what did not work."
+        },
+        {
+            "category": "Other",
+            "level": "Senior",
+            "popularity": "Hacker News · 329 points",
+            "practice": [
+                "Implement a small actor system in a language you know, with mailboxes and no shared mutable state, and compare it with a lock-based version of the same task.",
+                "Take a long computation of your own and restructure it into resumable steps, then measure how responsiveness changes.",
+                "Measure the memory cost of many idle threads versus many idle asynchronous tasks on your own machine.",
+                "Design on paper a versioned state migration for a record that gains and renames fields, including what happens if migration fails.",
+                "Read the introductory documentation of Erlang process supervision and hot code loading and compare it with the choices in the article."
+            ],
+            "questions": [
+                {
+                    "answer": "Actors do not share writable memory, barring unsafe code, and each instance handles only one message at a time.",
+                    "question": "Why are locks unnecessary in this design?"
+                },
+                {
+                    "answer": "The ability to write long or blocking work as straight code without yielding; it has to be broken into resumable asynchronous chunks.",
+                    "question": "What does the programmer lose without preemptive threads?"
+                },
+                {
+                    "answer": "Handlers are short and never block, so the system can quickly reach a point where none are running and then migrate state.",
+                    "question": "Why does the model make hot swapping practical?"
+                },
+                {
+                    "answer": "The module is swapped, and schema metadata on the data types guides migration to the new version.",
+                    "question": "What is the unit of replacement, and what carries state across it?"
+                }
+            ],
+            "source": "timdbg.com (Tim Misiak)",
+            "summary": "Tim Misiak is writing DbgOS, an experimental operating system in Rust whose concurrency model is the actor model: each actor has private state and a mailbox and interacts only through messages. Modules are ELF binaries carrying metadata about their types and actors, and async tasks let request and response logic read sequentially.\n\nStrict rules hold it together. Writable segments are rejected by the loader, handlers may not block, each instance processes one message at a time, and a handler that overruns its time limit gets the instance killed. This removes the need for preemption and locks, barring unsafe code, and idle actors cost much less memory than threads because they keep no stack or register context. The price is that long computations must be split into resumable pieces by hand.\n\nThe main payoff is hot swapping. The system waits for the short handlers in an affected module to finish, migrates state using schema metadata and loads new code without a reboot, which the author reports doing with UI components, drivers and applications.",
+            "tags": [
+                "operating systems",
+                "actor model",
+                "Rust"
+            ],
+            "takeaways": [
+                "An actor owns its state, so coordination happens through messages instead of shared writable memory.",
+                "Running handlers to completion one at a time removes re-entrancy within an actor instance.",
+                "Without preemption, long computations must be divided into resumable asynchronous steps.",
+                "Time limits on handlers are needed so that one actor cannot stall the system.",
+                "Actors without a dedicated stack or saved registers can be much cheaper in memory than idle threads.",
+                "Bounded, non-blocking handlers create frequent safe points at which code can be replaced.",
+                "Preserving state across a code swap requires explicit knowledge of data layouts and versions.",
+                "Unusual designs are worth studying even if they only lend ideas to conventional systems."
+            ],
+            "terms": [
+            ],
+            "title": "An OS with no threads - The Actor Model",
+            "topic": "Other",
+            "url": "https://www.timdbg.com/posts/dbgos-actor-model/",
+            "why": "It questions threads as an operating system primitive and spells out what you gain and what you must give up without them."
+        }
+    ]
+}
