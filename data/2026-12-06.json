@@ -1,0 +1,319 @@
+{
+    "date": "2026-12-06",
+    "generatedAt": "2026-12-06T08:32:37",
+    "items": [
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "lobste.rs · 76 points",
+            "practice": [
+                "On your own spare or old router, inspect the list of running services and listening ports, and note which ones are bound to all interfaces and which only to loopback.",
+                "Take an image of a spare device's storage or an SD card and practice recording checksums and a simple chain-of-custody note.",
+                "Set up a test Tailscale network of your own and learn how exit nodes, advertised routes and key expiry appear in its admin console, so you know what a foreign node looks like.",
+                "Install OpenWrt on a supported device that you own and compare its default firewall zones with a vendor firmware's.",
+                "Write a short checklist for evaluating a second-hand network device before first connecting it."
+            ],
+            "questions": [
+                {
+                    "answer": "It was already joined to a stranger's Tailscale network as an exit node, advertising the author's LAN, with key expiry disabled and a name containing the author's surname.",
+                    "question": "What first showed that the router was compromised?"
+                },
+                {
+                    "answer": "To prove the evidence was unchanged and to preserve it before modifying the device.",
+                    "question": "Why did the author hash the partition dump?"
+                },
+                {
+                    "answer": "No. Logs and firewall counters did not show use. The author only demonstrates that the setup permitted full access.",
+                    "question": "Did the author prove the seller abused the access?"
+                },
+                {
+                    "answer": "Any member of the tailnet can reach every local service, including an unauthenticated root shell.",
+                    "question": "Why is a firewall rule accepting everything on the tailnet interface dangerous?"
+                },
+                {
+                    "answer": "Anyone can produce validly signed images with those keys, so the chain of trust protects nothing.",
+                    "question": "Why does signing with public SDK test keys defeat secure boot?"
+                }
+            ],
+            "source": "blog.euhe.eu",
+            "summary": "The author bought a used Telstra 5G Modem 2 from a classifieds site. When it arrived, it was already enrolled in a stranger's Tailscale network. It acted as an exit node, advertised the author's home LAN, had key expiry disabled, and carried a device name built from the author's surname. The node had been created on the day the author first contacted the seller, before the sale was even agreed.\n\nThe author made a read-only dump of all 52 flash partitions and checksummed them to preserve evidence. They rebuilt a timeline from file timestamps and found seven other devices on the same private network, including another buyer's unit of the same model. The seller denied knowing about Tailscale and then stopped replying. Whether the access was ever used could not be proven, because logs did not cover the period and firewall counters showed no forwarding. The configuration allowed full LAN access and root access anyway.\n\nThe firmware had further problems. An unauthenticated root shell service listened on every interface, and a firewall rule trusted everything arriving over the Tailscale interface. Management daemons were exposed beyond localhost, secure boot was effectively off because images were signed with public SDK test keys, and a script hook fetched and ran code from a public repository. The author replaced the firmware with upstream OpenWrt and published the findings.",
+            "tags": [
+                "router",
+                "firmware",
+                "forensics"
+            ],
+            "takeaways": [
+                "A used network device can arrive already enrolled in someone else's remote-access overlay; check for foreign tunnels before connecting it to your LAN.",
+                "Preserve evidence first: take a full read-only image and checksum it before changing or logging out of anything.",
+                "File timestamps on a writable overlay can reconstruct when a configuration was planted relative to the sale.",
+                "Absence of logs or traffic counters means 'unproven', not 'safe'. The author separates what the setup allowed from what is known to have happened.",
+                "A rule that trusts all traffic from a VPN interface turns any peer on that network into a local user.",
+                "Vendor SDK test signing keys make secure boot meaningless.",
+                "Daemons bound to all interfaces instead of localhost are a common embedded-firmware flaw.",
+                "Replacing vendor firmware with a maintained upstream OS is a valid remediation, but check recovery options first because unbricking may be impossible."
+            ],
+            "terms": [
+            ],
+            "title": "My second-hand 5G router came with a Tailscale backdoor named after me",
+            "topic": "Other",
+            "url": "https://blog.euhe.eu/posts/second-hand-router-backdoor/",
+            "why": "A readable, real-world forensic story that teaches beginners how to inspect and distrust used hardware."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Hacker News · 199 points",
+            "practice": [
+                "Read the original 2008 Debian advisory and explain in your own words how a single process ID could limit the key space.",
+                "In a lab mail domain you own, publish a DKIM key and practise reading your own record, identifying the key length and selector.",
+                "Write a rotation policy for signing keys for a small domain, including schedule and overlap.",
+                "Read the DKIM specification sections on key records and note which fields govern key type and testing mode.",
+                "Examine how a key-checking tool classifies weak, short and malformed keys, using only keys generated in your own test environment."
+            ],
+            "questions": [
+                {
+                    "answer": "A patch removed most entropy sources, leaving the process ID as the main variable input, so only about 32 thousand keys were possible per type and architecture.",
+                    "question": "Why were Debian-generated keys from 2006 to 2008 weak?"
+                },
+                {
+                    "answer": "It was being adopted at that moment, with keys generated on Debian, and it has no mandatory rotation, so weak keys persisted.",
+                    "question": "Why did DKIM suffer specifically?"
+                },
+                {
+                    "answer": "Forge messages that validate as legitimately signed by the domain.",
+                    "question": "What can an attacker do with a matching weak DKIM key?"
+                },
+                {
+                    "answer": "By collecting DKIM DNS records for the top million domains and checking the keys against known weak and flawed keys.",
+                    "question": "How did the author measure the problem?"
+                },
+                {
+                    "answer": "It reduced affected domains from 101 to 96, about 5 percent.",
+                    "question": "What did notification achieve?"
+                }
+            ],
+            "source": "dreamstation.systems",
+            "summary": "From 2006 to 2008, Debian's OpenSSL package had a patch that starved the random number generator of entropy. Afterward, almost the only varying input was the process ID, so keys generated on Debian and derived systems such as Ubuntu came from a space of about 32 thousand values per architecture and key type. Once this became public, every such key could be enumerated and recognized.\n\nDKIM, which signs outgoing mail with keys published in DNS, was being standardized and adopted at exactly that time. Early adopters generated keys on Debian, and DKIM does not require rotation, so weak keys could stay in use for years. Because the public keys are in DNS, anyone can test them against the list of known weak keys, and a match lets an attacker forge mail that validates as signed by the domain.\n\nThe author scraped DKIM records for the top million domains and ran them through a key-checking tool. 96 domains still used the compromised keys, including a standards body and a government health department. After the author notified owners, the count fell by about 5 percent. The scan also found leaked private keys, keys published in DNS, and many keys shorter than 1024 bits.",
+            "tags": [
+                "DKIM",
+                "entropy",
+                "email"
+            ],
+            "takeaways": [
+                "A small entropy bug can reduce a key space to a size that can be brute-forced, which makes every key from that period predictable.",
+                "Keys published in public DNS can be audited at internet scale without touching the target.",
+                "A DKIM key matching a known weak key allows forged mail that passes verification.",
+                "Without a rotation requirement, old mistakes persist for roughly two decades.",
+                "Timing matters: a new protocol adopted during a library bug inherits the bug.",
+                "Short RSA keys and malformed keys remain widespread in DKIM records.",
+                "Notifying owners helps but only slightly: the count fell about 5 percent.",
+                "The blame for the original bug is shared between the packager and the upstream review process."
+            ],
+            "terms": [
+                {
+                    "id": "T1552.004",
+                    "kind": "technique",
+                    "name": "Private Keys",
+                    "text": "Adversaries may search for private key certificate files on compromised systems for insecurely stored credentials. Private cryptographic keys and certificates are used for authentication, encryption/decryption, and digital signatures. Common key and certificate file extensions include: .key, .pgp, .gpg, .ppk, .p12, .pem, .pfx, .cer, .p7b, .asc.",
+                    "url": "https://attack.mitre.org/techniques/T1552/004"
+                }
+            ],
+            "title": "DKIM was introduced at a unlucky time; or, happy 20 years of CVE-2008-0166",
+            "topic": "Security",
+            "url": "https://dreamstation.systems/personal/dkimdebian.html",
+            "why": "Shows how a 20-year-old entropy bug still weakens email authentication today, measured across the top million domains."
+        },
+        {
+            "category": "Pwn",
+            "level": "Middle",
+            "popularity": "lobste.rs · 8 points (published 2026-11-21, older than 72h)",
+            "practice": [
+                "Read the terminal escape sequence documentation and list which sequence families can cause a terminal to reply to the program.",
+                "Review how your own terminal emulator treats unknown escape sequences and whether it answers them, using harmless inputs only.",
+                "In a small toy program you write, practise output-to-input echo review: find where untrusted strings flow back into a command channel and sanitize them.",
+                "Read the iTerm2 fix commits and map each changed code path to a report type.",
+                "Write a threat model for 'cat a file from an untrusted source' for your own terminal setup."
+            ],
+            "questions": [
+                {
+                    "answer": "3.6.1 through 3.7.8 are affected; 3.7.9 fixes it.",
+                    "question": "Which versions are affected and which fixes it?"
+                },
+                {
+                    "answer": "The error text is sent to the terminal input stream, so the shell reads embedded line breaks as the end of one command and the start of another.",
+                    "question": "How do newlines in an error message become commands?"
+                },
+                {
+                    "answer": "The trust check that exists for OSC sequences was not applied to APC sequences.",
+                    "question": "What was missing in the escape-sequence parser?"
+                },
+                {
+                    "answer": "It was placed where it could not execute for paths that do not exist.",
+                    "question": "Why did the filename safety check not help?"
+                },
+                {
+                    "answer": "Trust is on by default, so a trust check would not protect most users, while removing control characters stops the injection itself.",
+                    "question": "Why was sanitizing the response the right fix?"
+                }
+            ],
+            "source": "ii4gsp.github.io",
+            "summary": "The writeup describes a logic flaw in iTerm2 versions 3.6.1 to 3.7.8, fixed in 3.7.9. It is not memory corruption. Displaying attacker-controlled text, for example by printing a file to the terminal, is enough to run commands in the victim's shell on a default install.\n\nThree weaknesses are chained. The terminal parser handles APC escape sequences without the trust check applied to OSC sequences, so any such sequence reaches the Kitty image controller. When a file-transfer request names a path that does not exist, the controller builds an error message from the system error text, and that text keeps line breaks from the attacker's path. Finally, error responses are enabled by default and are written to the terminal input stream, where the shell reads the injected line breaks as separate commands.\n\nThe root cause is that data from untrusted output is echoed back into input without sanitization. A filename safety check also sat where it could never run for nonexistent files. The maintainer first sanitized error text, then centralized control-character filtering across all report paths. The author notes that a trust check alone would not have protected default users.",
+            "tags": [
+                "iTerm2",
+                "terminal",
+                "injection"
+            ],
+            "takeaways": [
+                "Terminal responses that are written back to input form a trust boundary and must be sanitized.",
+                "A check placed after an early exit may never run for the inputs that matter.",
+                "Handlers for related sequence types such as OSC and APC should enforce consistent trust checks.",
+                "Defaults that favor convenience, such as always sending error replies, widen the attack surface for everyone.",
+                "A shared sanitization helper beats fixing each report path separately.",
+                "Pure logic bugs can be as reliable as memory corruption and need no exploitation tricks.",
+                "Viewing an apparently harmless file can be an attack vector for a terminal emulator.",
+                "Adding a trust prompt would not have helped when trust is on by default; sanitizing output was the decisive fix."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-787",
+                    "kind": "weakness",
+                    "name": "Out-of-bounds Write",
+                    "text": "The product writes data past the end, or before the beginning, of the intended buffer.",
+                    "url": "https://cwe.mitre.org/data/definitions/787.html"
+                }
+            ],
+            "title": "iTerm2 Arbitrary Command Execution via Kitty Image Protocol APC Response Injection",
+            "topic": "Security",
+            "url": "https://ii4gsp.github.io/iterm2-rce/",
+            "why": "A clean example of a pure logic bug chain where terminal output turns into shell input, with lessons on trust boundaries."
+        },
+        {
+            "category": "Cloud Security",
+            "level": "Senior",
+            "popularity": "lobste.rs · 28 points (published 2026-11-24)",
+            "practice": [
+                "In your own cloud account, document your process for tying every DNS record to a live resource and test it by finding a stale record in a lab zone you control.",
+                "Write a design for a DNS-to-asset reconciliation check that runs on a schedule and flags records pointing to unowned addresses.",
+                "Study how domain-validated certificates are issued and list what control proves ownership.",
+                "Estimate the economics: using public pricing and the numbers in the article, compute cost per takeover for a different scale.",
+                "Review how cookie scoping to a parent domain affects subdomain risk in your own test application."
+            ],
+            "questions": [
+                {
+                    "answer": "A DNS A record still points to an Elastic IP that the owner released and someone else can allocate.",
+                    "question": "What is the core precondition for the takeover?"
+                },
+                {
+                    "answer": "Releasing and reallocating within one region tends to return the same recently freed addresses, so moving on reaches new ones.",
+                    "question": "Why did the researchers rotate regions?"
+                },
+                {
+                    "answer": "AWS banned the account after 48 hours, but moving matched addresses to another account in the organization let them keep the takeovers.",
+                    "question": "What limited the attack and what did not?"
+                },
+                {
+                    "answer": "Phishing on a trusted name, obtaining a valid certificate, receiving credentials from old automation, and receiving parent-scoped cookies.",
+                    "question": "What are the main impacts of controlling a .gov subdomain?"
+                },
+                {
+                    "answer": "It considers the issue a result of customer DNS configuration and does not plan to change the service.",
+                    "question": "What is AWS's position?"
+                }
+            ],
+            "source": "intruder.io (Tom Steer)",
+            "summary": "The researchers studied dangling DNS A records that point to AWS Elastic IP addresses the domain owner no longer holds. Whoever obtains the address can serve content under that subdomain. From public bug bounty scopes they built a list of targets and resolved their addresses.\n\nThey then raised their Elastic IP quota through an automatically approved request. In a loop, they allocated addresses, kept those that matched the target list, released the rest, and rotated regions, because one region tends to hand back recently freed addresses. About 450,000 unique addresses were cycled in 48 hours, roughly 0.56 percent of published EC2 space, giving 28 live subdomains, five of them on Treasury domains, at about $3 each.\n\nAWS banned the account after 48 hours, but matched addresses could be moved to another account in the same organization. AWS later said it depends on customer DNS configuration and it has no plans to change anything. The impact includes phishing on trusted government domains, valid TLS certificates through domain validation, credential harvesting from old automation, and theft of cookies scoped to a parent domain. The authors disagree with AWS and urge cleanup of DNS records.",
+            "tags": [
+                "AWS",
+                "DNS",
+                "subdomain takeover"
+            ],
+            "takeaways": [
+                "A DNS record pointing at a released cloud IP is a takeover primitive, similar to a dangling CNAME.",
+                "Probabilistic attacks become cheap at scale: about $3 per takeover by cycling addresses.",
+                "Quota increases that are approved automatically remove a natural brake on enumeration.",
+                "Rotating across regions defeats the tendency to get the same recently freed addresses.",
+                "Per-account bans are weak when allocations can be transferred inside an organization.",
+                "Controlling a subdomain enables domain-validated certificates and parent-scoped cookie theft.",
+                "Inventory DNS against actual asset ownership and remove records when you release resources.",
+                "Vendors may treat this as customer misconfiguration, so defenders cannot rely on a platform fix."
+            ],
+            "terms": [
+                {
+                    "id": "T1566",
+                    "kind": "technique",
+                    "name": "Phishing",
+                    "text": "Adversaries may send phishing messages to gain access to victim systems. All forms of phishing are electronically delivered social engineering. Phishing can be targeted, known as spearphishing. In spearphishing, a specific individual, company, or industry will be targeted by the adversary. More generally, adversaries can conduct non-targeted phishing, such as in mass malware spam campaigns.",
+                    "url": "https://attack.mitre.org/techniques/T1566"
+                },
+                {
+                    "id": "T1590.005",
+                    "kind": "technique",
+                    "name": "IP Addresses",
+                    "text": "Adversaries may gather the victim's IP addresses that can be used during targeting. Public IP addresses may be allocated to organizations by block, or a range of sequential addresses. Information about assigned IP addresses may include a variety of details, such as which IP addresses are in use.",
+                    "url": "https://attack.mitre.org/techniques/T1590/005"
+                }
+            ],
+            "title": "Taking over US Treasury subdomains for $3 each",
+            "topic": "Security",
+            "url": "https://www.intruder.io/research/taking-over-us-treasury-subdomains-for-3-each",
+            "why": "A large-scale measurement of a cloud takeover class, with exact economics, abuse-control gaps and a vendor dispute."
+        },
+        {
+            "category": "Crypto",
+            "level": "Senior",
+            "popularity": "Hacker News · 285 points",
+            "practice": [
+                "List every place your own test infrastructure uses P-256, such as TLS certificates, SSH keys and signing keys, and note how hard each would be to replace.",
+                "Write a crypto-agility plan for a small service you own: how would you swap a signature algorithm without breaking clients?",
+                "Read the cited NSA advisory and the Filippo Valsorda response, then write a one-page comparison of their claims.",
+                "Study the SIKE break and explain in your own words how it differs from a security-margin reduction.",
+                "Compare the key and signature sizes of P-256, P-384, RSA-3072 and ML-DSA from the specifications and tabulate the trade-offs."
+            ],
+            "questions": [
+                {
+                    "answer": "A little-b break gives a speedup that reduces the security margin but leaves time to migrate; a big-B break fully defeats the algorithm, as happened with SIKE.",
+                    "question": "What is the difference between a little-b and a big-B break?"
+                },
+                {
+                    "answer": "Only hints and secondhand reports such as press accounts, statements by executives, a remark by Schneier and government advisories; no public paper.",
+                    "question": "What evidence does the author have?"
+                },
+                {
+                    "answer": "P-384 or RSA-3072, while moving toward hybrid and post-quantum schemes.",
+                    "question": "Which interim options are suggested?"
+                },
+                {
+                    "answer": "Whether other curves are affected and what the attacker needs beyond the public key.",
+                    "question": "Which open questions determine the practical impact?"
+                },
+                {
+                    "answer": "OpenSSH's default change to P-384, Let's Encrypt advice, and Chrome's planned distrust of P-256 CA keys in March 2027.",
+                    "question": "What concrete industry responses are cited?"
+                }
+            ],
+            "source": "int08h.com",
+            "summary": "The author argues that P-256 likely offers well under its assumed 128-bit security. They state clearly that no public paper confirms this and that the evidence is hints and secondhand reports. They lay out a timeline: a report that OpenAI told staff to stop using its AI on problems tied to cryptographic hardness, a joint post-quantum statement from major AI and cloud firms, a remark by Schneier citing an unnamed source that P-256 was broken, and a National Security Agency advisory urging immediate migration.\n\nThe key distinction is between a 'little-b break', a speedup such as 2^128 down to 2^98 that is serious but leaves time to migrate, and a total break as with the SIKE candidate. The post lists open questions: whether other curves and constructions such as Curve25519, BLS and VRFs are affected, and what the attacker needs beyond a public key, for example many signatures or a precomputed table.\n\nAn appendix collects responses from other cryptographers and vendors, such as a switch of the OpenSSH key generation default to P-384 and a plan by Chrome to distrust P-256 CA keys from March 2027. The author recommends faster movement to hybrid and post-quantum schemes, with P-384 or RSA-3072 as interim options, and worries about restrictions on cryptography research.",
+            "tags": [
+                "P-256",
+                "post-quantum",
+                "ECC"
+            ],
+            "takeaways": [
+                "Treat this as informed speculation: the author says there is no public paper behind the claim.",
+                "'Broken' has different meanings: a reduced security margin is not the same as a complete break.",
+                "The size of the speedup and the attacker's needs, such as signatures or precomputation, decide the real risk.",
+                "Whether other curves are affected is an open question.",
+                "Vendors already acted: P-384 defaults, RSA-3072 advice and a dated plan to distrust P-256 CA keys.",
+                "Hybrid classical plus post-quantum key exchange is already widely deployed and limits exposure.",
+                "Crypto agility, the ability to swap algorithms, is the practical defense under uncertainty.",
+                "Read this alongside primary sources before changing production policy."
+            ],
+            "terms": [
+            ],
+            "title": "Yes, P-256 is probably cooked",
+            "topic": "Security",
+            "url": "https://www.int08h.com/post/how-cooked-are-your-keys/",
+            "why": "The most discussed crypto story of the week, with a careful taxonomy of what 'broken' could mean and what defenders can do."
+        }
+    ]
+}
