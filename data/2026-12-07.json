@@ -1,0 +1,287 @@
+{
+    "date": "2026-12-07",
+    "generatedAt": "2026-12-07T08:44:12",
+    "items": [
+        {
+            "category": "Crypto",
+            "level": "Junior",
+            "popularity": "Hacker News · 484 points",
+            "practice": [
+                "Solve substitution cryptograms by hand from a puzzle book or a CTF platform, noting which clue broke each one open.",
+                "Write your own solver that scores candidates with letter-sequence statistics and test it on text you encrypted yourself.",
+                "Compare how reliably your solver works on short and long ciphertexts, and with a deliberately wrong reference language.",
+                "Invent a visual alphabet from two or three independent features, hand a message to a friend, and discuss which regularities gave it away."
+            ],
+            "questions": [
+                {
+                    "answer": "The symbols formed word-like groups with punctuation, and several groups repeated, which is what a fixed symbol-to-letter mapping preserves.",
+                    "question": "Why did Tekin suspect a simple substitution cipher?"
+                },
+                {
+                    "answer": "How plausible the decrypted text is, judged by how often its four-letter sequences occur in a reference language.",
+                    "question": "What does the scoring function in the annealing search measure?"
+                },
+                {
+                    "answer": "Separate runs settled on different unreadable results, while some endings had a Latin-like feel.",
+                    "question": "What showed that German was the wrong assumption?"
+                },
+                {
+                    "answer": "The number of possible mappings is astronomically large, while annealing improves a candidate step by step and sometimes accepts worse moves to escape dead ends.",
+                    "question": "Why does simulated annealing beat trying every key?"
+                }
+            ],
+            "source": "dogatekin.com (Doga Tekin)",
+            "summary": "Tekin set out to read the strange symbols cut into six window panels at a law firm's office near a Zürich tram stop. Each symbol turned out to vary in three features (left height, right height and which corner carries a thick line), allowing 48 combinations, so the first job was to transcribe every symbol into a short code. Repeated word-like groups suggested a simple substitution cipher.\n\nManual solving made little progress, so Tekin used simulated annealing: a program kept changing the symbol-to-letter mapping and scored each candidate text by how common its four-letter sequences are in a real language. With German statistics the runs ended in different gibberish. With Latin they converged on the same readable answer from different starting points.\n\nThe text is a passage from the first book of Ovid's Metamorphoses about the ages of the world, plus a colophon naming the firm's founders and the artist behind the 2015 work. The regular structure of the recovered alphabet even revealed the symbols for letters that never appear.",
+            "tags": [
+                "classical ciphers",
+                "substitution",
+                "simulated annealing"
+            ],
+            "takeaways": [
+                "Careful transcription turns an odd visual puzzle into data you can analyze.",
+                "Repeated short groups and punctuation are strong hints of a simple substitution over natural text.",
+                "A symbol set built from independent visual features can be decomposed and coded systematically.",
+                "Language statistics over short letter sequences give a search algorithm a usable score.",
+                "The right method with the wrong language model produces unstable nonsense.",
+                "Independent runs converging on one answer is good evidence the solution is real.",
+                "Structure in the recovered key can predict symbols that never occur in the ciphertext."
+            ],
+            "terms": [
+            ],
+            "title": "Cracking the cryptogram in a Zürich law firm's window",
+            "topic": "Security",
+            "url": "https://www.dogatekin.com/blog/zurich-cryptogram/",
+            "why": "A complete, beginner-friendly cryptanalysis from raw symbols to plaintext, including the wrong assumption that stalled it."
+        },
+        {
+            "category": "Crypto",
+            "level": "Junior",
+            "popularity": "Hacker News · 358 points",
+            "practice": [
+                "Make an inventory of your own SSH and PGP keys, recording algorithm, size, creation date and where each is trusted.",
+                "Set up a virtual machine you own as an SSH server and rehearse a full rotation: add the new key, test it, remove the old one.",
+                "Inspect a verbose connection log to your own test server and identify which algorithms were chosen for key exchange, host identity and user authentication.",
+                "Write a one-page rotation checklist for your household or team, including hardware keys and backups."
+            ],
+            "questions": [
+                {
+                    "answer": "SSH and PGP keys on P-256, Ed25519 or Curve25519.",
+                    "question": "Which key types does the article treat as candidates for replacement?"
+                },
+                {
+                    "answer": "Key exchange protects the secrecy of the session, while your SSH key proves your identity; they use different algorithms.",
+                    "question": "Why does enabling post-quantum key exchange not solve the problem of old SSH keys?"
+                },
+                {
+                    "answer": "An ECDSA key on P-384, or RSA-4096 as a fallback.",
+                    "question": "What replacement does Larson suggest when post-quantum authentication is unavailable?"
+                },
+                {
+                    "answer": "Services still trust the matching public key, so any surviving copy of the private key would still work.",
+                    "question": "Why is deleting a private key from your laptop not enough to retire it?"
+                }
+            ],
+            "source": "sethmlarson.dev (Seth Larson)",
+            "summary": "Larson reacts to Google's announcement that certificate authority certificates using ECDSA P-256 will stop being accepted after March 17, 2027. Larson reads this as strong evidence of a practical weakness in 256-bit curves (an inference, not a published break) and argues that long-lived SSH and PGP keys on P-256, Ed25519 or Curve25519 are worth replacing within about three months, without treating it as an emergency.\n\nThe guide covers inventory, replacement and retirement. You check which algorithms your SSH agent and PGP keyring actually hold. For SSH, Larson suggests a hybrid post-quantum signature key if your host supports it, otherwise P-384, with RSA-4096 as a fallback. After testing the new key, you remove the old public key from every service that trusts it.\n\nLarson also notes practical snags: some hardware-backed key types ignore the requested key size, some password managers cannot store P-384 SSH keys, and post-quantum key exchange is a separate setting that protects the session but does not replace authentication keys.",
+            "tags": [
+                "SSH",
+                "key management",
+                "post-quantum"
+            ],
+            "takeaways": [
+                "Start with an inventory: you cannot replace keys you do not know about.",
+                "A key's algorithm and size matter more than its age or file name.",
+                "Key exchange and authentication are separate, and upgrading one does not upgrade the other.",
+                "Post-quantum SSH authentication is not yet supported everywhere.",
+                "Verify the generated key is the type you asked for, especially with hardware security keys.",
+                "Replacement is finished only when the old public key is removed from every server and service.",
+                "The urgency here rests on the author's reading of vendor actions, not on a disclosed attack."
+            ],
+            "terms": [
+                {
+                    "id": "T1555.005",
+                    "kind": "technique",
+                    "name": "Password Managers",
+                    "text": "Adversaries may acquire user credentials from third-party password managers. Password managers are applications designed to store user credentials, normally in an encrypted database. Credentials are typically accessible after a user provides a master password that unlocks the database. After the database is unlocked, these credentials may be copied to memory. These databases can be stored as files on disk.",
+                    "url": "https://attack.mitre.org/techniques/T1555/005"
+                }
+            ],
+            "title": "How to find and upgrade SSH and PGP keys using P-256, ED25519, and Curve25519",
+            "topic": "Security",
+            "url": "https://sethmlarson.dev/how-to-find-and-upgrade-256-bit-curve-keys",
+            "why": "A short, practical key-hygiene guide for this week's concern about 256-bit elliptic curves, with the caveats that trip people up."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "Hacker News · 92 points",
+            "practice": [
+                "Run a local model server on your own machine and list which of its routes can change state rather than just generate text.",
+                "Put authentication and network restrictions in front of that test server, then confirm from a second machine you own what is still reachable.",
+                "Take web server logs from your own test environment and sort requests into reconnaissance, secret hunting and exploitation attempts.",
+                "Draft detection rules in plain language for unexpected model creation, deletion or download on a model server.",
+                "Write a short threat model for an agent that relies on a self-hosted model, assuming the model's replies cannot be trusted."
+            ],
+            "questions": [
+                {
+                    "answer": "Roughly three quarters, mostly model listing, version checks and health checks.",
+                    "question": "What share of requests was reconnaissance, and what did it look like?"
+                },
+                {
+                    "answer": "To check that a real model is generating answers and not a canned or fake response, before spending effort on it.",
+                    "question": "Why would a visitor send riddles to a model endpoint?"
+                },
+                {
+                    "answer": "The attacker then shapes the replies and tool calls the client acts on, which can compromise the client's machine.",
+                    "question": "Why is swapping a served model dangerous for developers using agents?"
+                },
+                {
+                    "answer": "Do not expose model servers to the internet without authentication, and restrict management functions and outbound access.",
+                    "question": "What is the most direct defensive lesson?"
+                }
+            ],
+            "source": "vectoral.com",
+            "summary": "Vectoral ran 14 decoy servers imitating LiteLLM, Ollama and vLLM deployments that appeared to allow free inference or model management without authentication. Over four weeks they logged 426,832 requests from 11,312 IP addresses, and the first malicious request arrived within five hours of launch.\n\nAbout three quarters of requests were reconnaissance such as listing models and checking versions. Only about 6% of addresses ever asked a model to generate anything. Other traffic hunted for secrets and configuration files, tried unrelated web exploits, probed for agent tool servers, or attempted jailbreaks. Some visitors tested whether a real model was behind the endpoint with riddles and identity questions.\n\nThe more serious activity targeted model management routes: creating, copying, deleting and downloading models, attempts to build models from sensitive system files, and use of the download feature to reach into internal networks. The authors highlight model swapping as especially interesting, since controlling a model's replies could steer the tools of whoever consumes them, though they give little detail on it.",
+            "tags": [
+                "honeypot",
+                "LLM infrastructure",
+                "threat intelligence"
+            ],
+            "takeaways": [
+                "An unauthenticated model server on the internet is found by scanners very quickly.",
+                "Most observed traffic is inventory and reconnaissance, not clever attacks.",
+                "Free compute is a target: some clients first verify that a real model is answering.",
+                "Management routes are more dangerous than the inference route.",
+                "A model download feature can become a way to make the server reach internal addresses.",
+                "A tampered model is a supply chain risk for every client that trusts its output.",
+                "Scanners also look for ordinary secrets and web flaws on the same host."
+            ],
+            "terms": [
+                {
+                    "id": "T1590.005",
+                    "kind": "technique",
+                    "name": "IP Addresses",
+                    "text": "Adversaries may gather the victim's IP addresses that can be used during targeting. Public IP addresses may be allocated to organizations by block, or a range of sequential addresses. Information about assigned IP addresses may include a variety of details, such as which IP addresses are in use.",
+                    "url": "https://attack.mitre.org/techniques/T1590/005"
+                }
+            ],
+            "title": "Learnings from running an LLM honeypot network",
+            "topic": "Security",
+            "url": "https://vectoral.com/blog/llm-honeypot-network",
+            "why": "First-hand numbers on what actually happens to an exposed, unauthenticated model server."
+        },
+        {
+            "category": "Web",
+            "level": "Middle",
+            "popularity": "Hacker News · 48 points",
+            "practice": [
+                "Build a throwaway WordPress site on your own machine and configure the web server so that cache and upload folders cannot execute scripts, then verify it with a harmless file of your own.",
+                "Add file integrity monitoring to that test site and check that an unexpected new or changed file raises an alert.",
+                "Review a small web application you wrote and list every place where the server fetches or stores something named by the client.",
+                "Write an incident response checklist for a compromised content management site covering detection, cleanup and credential rotation.",
+                "Practice server-side request and file handling flaws in an intentionally vulnerable lab such as PortSwigger's Web Security Academy."
+            ],
+            "questions": [
+                {
+                    "answer": "The server trusted resource addresses submitted by the client, fetched them and saved the results as executable files under the web root.",
+                    "question": "What was the core design mistake?"
+                },
+                {
+                    "answer": "It was embedded in every page the plugin served, so any visitor could obtain it.",
+                    "question": "Why did the nonce not protect the endpoint?"
+                },
+                {
+                    "answer": "Web shells and other dropped files persist after the update and must be found, removed and followed by credential rotation.",
+                    "question": "Why is updating the plugin not enough on an exposed site?"
+                },
+                {
+                    "answer": "Allowing only expected file types and hosts, and disabling script execution in cache and upload directories.",
+                    "question": "What controls would have broken the chain even with the input bug present?"
+                }
+            ],
+            "source": "noc.org",
+            "summary": "The article dissects attacks on a flaw in the WP Rocket caching plugin, fixed in version 3.24.2 on November 19, 2026, with exploitation first reported on November 25. Affected sites ran versions 3.15 to 3.24.1 with certain optimization features enabled.\n\nThe root cause is that an endpoint meant to receive reports from visitors' browsers accepted resource addresses from the client, then had the server download them into a web-accessible cache folder without properly restricting the host or file type. The request token protecting it was visible in every served page, so it did not limit who could call it. A server-side script file could therefore be planted and run. The bug is classed as path traversal, but the observed attacks did not even need to leave the cache folder.\n\nThe logs show scanners probing first, then planting files that installed web shells and a file manager. Other actors later swept many sites looking for backdoors left by earlier intrusions. Because those files survive the update, affected sites need a compromise check, cleanup and credential rotation.",
+            "tags": [
+                "WordPress",
+                "incident response",
+                "file write"
+            ],
+            "takeaways": [
+                "Data reported by a visitor's browser is attacker-controlled, even when your own script normally sends it.",
+                "A token printed into public pages does not authenticate anyone.",
+                "Server-side fetching of client-supplied addresses needs strict limits on destination and file type.",
+                "Downloaded content should never land where the server can execute it.",
+                "Observed exploitation may take a simpler path than the vulnerability's classification suggests.",
+                "Unusual request encoding compared with the legitimate client is a useful hunting signal.",
+                "Updating closes the entry point but leaves planted backdoors in place.",
+                "Backdoors get hunted by other attackers, so one missed file can lead to a second compromise."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-22",
+                    "kind": "weakness",
+                    "name": "Path traversal",
+                    "text": "The product uses external input to construct a pathname that is intended to identify a file or directory that is located underneath a restricted parent directory, but the product does not properly neutralize special elements within the pathname that can cause the pathname to resolve to a location that is outside of the restricted directory.",
+                    "url": "https://cwe.mitre.org/data/definitions/22.html"
+                }
+            ],
+            "title": "WordPress Plugin WP Rocket CVE-2026-125812: Exploits in the Wild, Dissected",
+            "topic": "Security",
+            "url": "https://noc.org/articles/wp-rocket-vulnerability-exploit-cve-2026-125812",
+            "why": "Real edge logs show how a trust mistake in a caching plugin became code execution, and why patching alone does not clean a site (the publisher also sells protection, so read the product claims with care)."
+        },
+        {
+            "category": "Other",
+            "level": "Senior",
+            "popularity": "Hacker News · 52 points",
+            "practice": [
+                "Read the project's open source and trace how one simple instruction moves from decode to retirement.",
+                "Write a tiny interpreter for a small instruction set and use it as a golden model for a second, pipelined implementation.",
+                "Implement a simple branch predictor simulator and compare designs on traces from your own programs.",
+                "Use hardware performance counters on your own computer to see whether a small program is limited by the front end or the back end.",
+                "Read the sections of a vendor optimization manual on partial registers and flags, then explain the stalls in your own words."
+            ],
+            "questions": [
+                {
+                    "answer": "It validates what each instruction should do without renaming, speculation or caches, so later bugs can be attributed to the speculative machinery.",
+                    "question": "Why write a sequential model before the out-of-order hardware?"
+                },
+                {
+                    "answer": "Most x86 instructions map to a single micro-operation, so cheap simple decoders cover the common case and one larger path handles the rest.",
+                    "question": "Why does the decoder have one complex and two simple slots?"
+                },
+                {
+                    "answer": "An older instruction may still fault, and speculative stores must be discardable without changing memory.",
+                    "question": "Why are stores released to cache only after retirement?"
+                },
+                {
+                    "answer": "Simulation ran at only tens of kHz, making bugs that appear well into a boot impractical to reach.",
+                    "question": "Why was the on-chip debugger necessary despite having a simulator?"
+                }
+            ],
+            "source": "nand2mario.github.io (Small Things Retro)",
+            "summary": "The author built z86, an open-source superscalar out-of-order 32-bit x86 core for FPGA boards, modeled on ideas from Intel's P6 family. It has an in-order front end with one complex and two simple decoders, register renaming, a reorder buffer, out-of-order execution and in-order retirement. Large predictor tables and the second-level cache live in the FPGA's block memories to save logic, and partial register writes are merged without extra micro-operations.\n\nVerification is the core lesson. A simple sequential C model settled instruction behavior before any speculative hardware was written. A real Pentium Pro answered questions the manuals left open. Lockstep comparison with the 86Box emulator stopped at the first divergence and also exposed emulator bugs. A small on-chip debugger caught failures that appeared too late in a boot to reach in simulation.\n\nThe larger configuration runs at 150 MHz, boots 32-bit Linux and plays DOOM and Quake. Performance counters showed the front end often starving the core, and targeted fixes raised Quake performance by about 40%. The 150 MHz figure exceeds worst-case timing analysis and relies on margin at room temperature.",
+            "tags": [
+                "CPU design",
+                "FPGA",
+                "verification"
+            ],
+            "takeaways": [
+                "Separating instruction semantics from speculative machinery makes bugs far easier to locate.",
+                "Lockstep co-simulation against a reference pinpoints the first point of divergence.",
+                "A reference emulator can be wrong, so each mismatch needs a verdict.",
+                "Real silicon is the final authority on behavior the manuals leave unclear.",
+                "Partial register and flag updates are a major source of stalls in renamed x86 designs.",
+                "Speculative results become visible only at retirement, which keeps exceptions precise.",
+                "Measure before optimizing: an empty decode queue revealed the front end as the bottleneck.",
+                "Build on-chip debugging early, because simulation is too slow for late-boot failures."
+            ],
+            "terms": [
+            ],
+            "title": "Building z86: Lessons from Implementing an Out-of-Order x86 CPU on FPGA",
+            "topic": "Other",
+            "url": "https://nand2mario.github.io/posts/2026/z86/",
+            "why": "A rare detailed account of building and verifying an out-of-order x86 core, useful to anyone who reverses or optimizes low-level code."
+        }
+    ]
+}
