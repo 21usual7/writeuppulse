@@ -1,0 +1,312 @@
+{
+    "date": "2026-12-08",
+    "generatedAt": "2026-12-08T08:27:48",
+    "items": [
+        {
+            "category": "Web",
+            "level": "Senior",
+            "popularity": "lobste.rs · 17 points",
+            "practice": [
+                "In an intentionally vulnerable lab or a CTF platform with a Django or Jinja template challenge, practice telling apart escaped reflection from template evaluation, and explain why only the second is dangerous.",
+                "Read the Django template documentation and list which kinds of attributes a template can reach from an object you place in context. Note what the underscore rule does and does not block.",
+                "Review your own test app's template context and write down every object that exposes filesystem, database or module access. Decide what each one should be replaced with.",
+                "Draw the six-step chain on paper as a graph and mark which single fix at each node would have broken it. Compare with what Google actually changed.",
+                "In your own test environment, audit where stored data is passed to an evaluator. Replace one such case with a safe parsing format on paper or in a design note."
+            ],
+            "questions": [
+                {
+                    "answer": "It compiled a value unescaped and with Formbox's full template context, so objects like a path and a Datastore model became reachable.",
+                    "question": "Why was the second template render more dangerous than the first?"
+                },
+                {
+                    "answer": "It blocks only names starting with an underscore and methods flagged as altering data. Everything else is reachable.",
+                    "question": "What limits does Django's template engine put on attribute access?"
+                },
+                {
+                    "answer": "Formbox evaluated the stored form definition with eval when no raw definition existed, so a new form with an expression as its definition ran code.",
+                    "question": "How did a Datastore write turn into code execution?"
+                },
+                {
+                    "answer": "Form answers are now treated as plain text, so no input is compiled as a template and the chain cannot start.",
+                    "question": "What did Google change to fix it?"
+                },
+                {
+                    "answer": "User input compiled as a template, powerful objects in template context, eval on stored data, and overly broad credentials.",
+                    "question": "Which four underlying problems does the author list?"
+                }
+            ],
+            "source": "simonkoeck.com (Simon Köck)",
+            "summary": "The author started from a Content Security Policy header on a Google property that listed a submission URL under a Google forms service called Formbox. By comparing responses for nonexistent paths, missing form names and live forms, they found an unauthenticated form endpoint. When a token field had a valid shape but a wrong value, the service re-rendered the form with the submitted input. That gave a convenient place to test fields one at a time.\n\nThe chain began with server-side template injection on the error page. HTML was escaped, but Django template syntax was still evaluated. A custom tag in the app rendered a value as a template a second time, this time unescaped and with the full template context. Django only blocks names starting with an underscore and methods marked as data-altering. A filesystem path object and a live Datastore model object were therefore reachable. They allowed reading source files, which held embedded credentials, and listing other forms' stored settings. Following a generator's frame references led to the loaded modules. From there the author coaxed the Datastore client into refreshing its credential and extracted a token with the right scope.\n\nThe last step was a Datastore write. Formbox passes a stored form definition to eval when no raw definition is present. Writing a new form with a crafted definition gave code execution as an unprivileged user. The exposed service account held dozens of permissions in the Formbox project. Google fixed it by treating form answers as plain text, and the report paid $75,000 at tier 2.",
+            "tags": [
+                "SSTI",
+                "Django",
+                "Google VRP"
+            ],
+            "takeaways": [
+                "A second render path for user-controlled strings (a custom tag that compiles a value as a template) can turn a harmless escaped reflection into full SSTI.",
+                "Django's template sandbox is only a name-prefix blocklist. Any object placed in context, such as a path or ORM model, exposes everything not starting with an underscore.",
+                "Objects that hold references to frames, generators or modules let you walk from a benign handle to the whole interpreter state.",
+                "Using eval on data loaded from a datastore means any write primitive to that store becomes code execution.",
+                "Credentials embedded in source and runtime memory are reachable once you have any read primitive. Scope service accounts to least privilege.",
+                "CSP headers and error-message differences are cheap recon sources for finding hidden internal services.",
+                "Tiering of a bounty depends on what the attacker can operate with, not just which hostname the bug is reachable from.",
+                "The vendor fixed the first link in the chain, which breaks everything downstream, but the later weaknesses remain design debt."
+            ],
+            "terms": [
+                {
+                    "id": "T1221",
+                    "kind": "technique",
+                    "name": "Template Injection",
+                    "text": "Adversaries may create or modify references in user document templates to conceal malicious code or force authentication attempts. For example, Microsoft’s Office Open XML (OOXML) specification defines an XML-based format for Office documents (.docx, xlsx, .pptx) to replace older binary formats (.doc, .xls, .ppt).",
+                    "url": "https://attack.mitre.org/techniques/T1221"
+                }
+            ],
+            "title": "How I Found an RCE on www.google.com",
+            "topic": "Security",
+            "url": "https://simonkoeck.com/writeups/google-formbox-django-template-rce",
+            "why": "A rare end-to-end, well-explained chain from a template injection to code execution on a Google service, with a clear fix and bounty detail."
+        },
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Hacker News · 530 points (oss-security post); lobste.rs · 11 points",
+            "practice": [
+                "Read the kernel documentation on socket reuse-port and write a short note on how the kernel picks among several listeners on the same port.",
+                "In a throwaway virtual machine you own, check your kernel version against the fixed stable versions and decide whether it is affected. Record your reasoning.",
+                "Study the difference between IPv6-only and dual-stack sockets in the networking documentation and describe in prose how a dual-stack wildcard overlaps an IPv4 wildcard.",
+                "Pick another cache or memoization shortcut in an open source project and list every input that should be part of its key. Compare to what the code uses.",
+                "Read the published patch and mailing list thread and summarize the reviewer comments in your own words."
+            ],
+            "questions": [
+                {
+                    "answer": "To avoid scanning every existing socket when thousands of reuse-port listeners bind the same port.",
+                    "question": "Why does the kernel cache a socket in the bind bucket?"
+                },
+                {
+                    "answer": "It did not compare the bound interface, which was not even recorded, and it did not compare IPv6-only mode, which was recorded but unused.",
+                    "question": "What did the similarity test fail to compare?"
+                },
+                {
+                    "answer": "It passes the full check because it shares no address with the victim, so it gets cached and lets a later conflicting dual-stack socket pass the shortcut.",
+                    "question": "How does an IPv6-only socket help the attacker?"
+                },
+                {
+                    "answer": "Those listening on the IPv4 wildcard address that do not also listen on IPv6, on kernels from 4.11 up to the fixed versions.",
+                    "question": "Which services are exposed?"
+                },
+                {
+                    "answer": "The shortcut still applies for identical reuse-port listeners, and the cache now records and compares the extra fields.",
+                    "question": "How does the fix preserve performance?"
+                }
+            ],
+            "source": "agus.red (Juan Agustin Niccolini)",
+            "summary": "The writeup explains a kernel flaw in the TCP bind path that let an unprivileged local user take over a port another program listens on. The victim keeps running without an error, and the attacker receives its new connections. Kernels from 4.11 through 7.4-rc3 are affected, and no special configuration is needed. The affected case is a service listening on the IPv4 wildcard address without IPv6.\n\nThe root cause is a performance shortcut. When a program binds a port, the kernel normally checks the new socket against every existing one. For services with thousands of reuse-port listeners this is slow. The port's bind bucket therefore caches one socket that already passed the check, and later similar reuse-port sockets from the same user skip the scan. The similarity test compared only addresses. It ignored the bound network interface, which was never recorded. It also ignored IPv6-only mode, which was recorded but never compared.\n\nThe attack seeds the cache with an IPv6-only socket, then binds a dual-stack socket that really conflicts with the victim but matches the cached addresses and is accepted. Further sockets bound per interface and per CPU rank as better matches than the victim's, so they win new connections. The fix makes the shortcut apply only when address family, IPv6-only mode, bound interface and reuse-address state also match, and stores the missing fields in the cache. A benchmark shows the optimization is preserved for identical listeners.",
+            "tags": [
+                "Linux kernel",
+                "TCP",
+                "CVE"
+            ],
+            "takeaways": [
+                "A cache or fast path that skips a security check is itself a security boundary, and its match condition must cover every input that changes the check's outcome.",
+                "The bug lived nine years because the shortcut was correct for the common case of identical listeners.",
+                "Reuse-port socket lookup scoring is a feature the attacker can use to steal traffic once a conflicting bind is accepted.",
+                "Dual-stack and IPv6-only sockets interact with IPv4 wildcard listeners in non-obvious ways.",
+                "The victim gets no error or restart, so the only defense is patching or restricting who can bind which ports.",
+                "The fix keeps the performance win, so security fixes need not remove optimizations when the cache key is made complete.",
+                "Stable branches get the fix later than mainline. Track patch status per branch.",
+                "The timeline is short, from finding to public fix in days, which shows how fast kernel review can work."
+            ],
+            "terms": [
+            ],
+            "title": "Unprivileged Linux TCP port hijack (CVE-2026-143532)",
+            "topic": "Security",
+            "url": "https://agus.red/writeups/tcp-port-hijack/",
+            "why": "A clear example of how a performance optimization became a nine-year-old privilege-free traffic hijack, explained with root cause, fix and benchmarks."
+        },
+        {
+            "category": "Reverse",
+            "level": "Middle",
+            "popularity": "Hacker News · 122 points; lobste.rs · 9 points",
+            "practice": [
+                "Pick an open source video decoder in a lab you control and read how it sizes buffers for each frame type. Note where a length comes from the stream.",
+                "Practice mapping a large application by reading export tables and strings in a free sample binary or CTF reverse challenge.",
+                "Write a short threat model for a video call client. List which inputs the receiver gets from other participants and which checks should live on the receiver.",
+                "Read about the structure of H.264 parameter sets and explain in prose why a mismatch between declared and actual size matters.",
+                "Compare this report's disclosure timeline with a coordinated disclosure policy and write what you would have done at the closed-as-informative step."
+            ],
+            "questions": [
+                {
+                    "answer": "By using exported function names across the modular Windows build and codec-related strings to identify the video encoder and decoder library.",
+                    "question": "How did the author narrow a huge binary down to the right library?"
+                },
+                {
+                    "answer": "An oversized parameter set frame exceeding its fixed buffer, and a tiny-dimension parameter set followed by a larger enhancement frame.",
+                    "question": "What are the two overflow conditions?"
+                },
+                {
+                    "answer": "It said the proof of concept invoked the encoding interface directly and that the sender sanitizes before encoding.",
+                    "question": "Why did Zoom call the report informative?"
+                },
+                {
+                    "answer": "A real attacker controls their own client and can send crafted frames, and no receiver-side validation was found.",
+                    "question": "Why does that argument not close the issue?"
+                },
+                {
+                    "answer": "Whether a live meeting can be made to enable scalable video coding, so remote exploitation is not demonstrated.",
+                    "question": "What is the main uncertainty in the report?"
+                }
+            ],
+            "source": "mrbruh.com (MrBruh)",
+            "summary": "The author wanted to audit Zoom's native code. Loading the Linux binary into a disassembler produced about half a million functions and was impractical. The Windows, macOS and Android builds are modular. Exported function names across about 148 libraries made it possible to map features to components. Codec-related exports and strings such as width, height, frame rate and YUV pointed to a video encoder and decoder library. From there the author found the decoder's virtual function table and followed the decode call chain to frame initialization.\n\nThe bug is a mismatch between buffer sizing and copying. Sequence parameter set frames get a fixed-size buffer regardless of content. All other frames get a buffer sized from the width and height in the latest sequence parameter set. Data is then copied without a bounds check. An oversized parameter set frame overflows the fixed buffer, and a tiny declared size followed by a larger enhancement frame overflows the dimension-based buffer. The author says the overflow can corrupt a function pointer in an adjacent parser object. A local proof of concept ran a benign action.\n\nThe path is reached only when scalable video coding is active, and the author could not make a live meeting enable it. Zoom closed the report as informative, arguing the proof of concept called the encoder interface directly and that the sender sanitizes. The author counters that an attacker can bypass client-side checks, and says the post is published unpatched. This is a limitation: remote exploitability is unproven.",
+            "tags": [
+                "Zoom",
+                "reverse engineering",
+                "heap overflow"
+            ],
+            "takeaways": [
+                "Modular builds with named exports are a gift for reverse engineers. Mapping exports to features beats opening a giant monolith.",
+                "Codec and media parsers are classic memory-corruption territory, especially custom ones.",
+                "Two buffer-sizing rules in one decoder (fixed for one frame type, dimension-derived for others) is a pattern worth hunting.",
+                "A copy that trusts a length from the stream, with no check against the allocation, is the core flaw.",
+                "Sender-side sanitization is not a security boundary, because the receiver sees whatever an attacker sends.",
+                "Hard-to-reach feature gates, like scalable video coding being decided by the server, reduce but do not remove risk.",
+                "Vendor and researcher disagreement over exploitability is common when remote reachability is unproven.",
+                "Keep claims calibrated. A local proof of concept is not a demonstrated remote attack."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-787",
+                    "kind": "weakness",
+                    "name": "Out-of-bounds Write",
+                    "text": "The product writes data past the end, or before the beginning, of the intended buffer.",
+                    "url": "https://cwe.mitre.org/data/definitions/787.html"
+                }
+            ],
+            "title": "Finding a zero-day RCE in Zoom's custom video codec",
+            "topic": "Security",
+            "url": "https://mrbruh.com/zoom/",
+            "why": "A practical lesson in scoping a huge closed-source target through exports, plus a candid look at an unresolved disclosure dispute."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "Hacker News · 224 points",
+            "practice": [
+                "On a test machine you own, find out whether IPv6 is enabled and whether the IPv6 defragmentation module is loaded. Record how you checked.",
+                "Read the IPv6 specification section on extension headers and explain in prose why the chain length is attacker-controlled.",
+                "Check your distribution's security tracker for this CVE and write down which kernel package version fixes it.",
+                "Review your own firewall rule set in a lab and list which rules depend on stateful tracking. Write what would happen if tracking disagreed with delivery.",
+                "Draft a short runbook for responding to a kernel networking CVE: inventory, exposure check, compensating control, patch, verification."
+            ],
+            "questions": [
+                {
+                    "answer": "An offset stored in an 8-bit variable wraps to zero when the extension header chain pushes it past 255.",
+                    "question": "What exactly overflows?"
+                },
+                {
+                    "answer": "Stateful rules use the tracked tuple, which no longer matches the tuple actually delivered to the application.",
+                    "question": "Why does that bypass a firewall?"
+                },
+                {
+                    "answer": "Systems with IPv6 connection tracking active, meaning the defragmentation module is loaded, across a very wide range of kernel versions.",
+                    "question": "Who is exposed?"
+                },
+                {
+                    "answer": "Disable IPv6 where it is not needed or drop IPv6 fragments at the network border.",
+                    "question": "What are the stopgaps if you cannot patch?"
+                },
+                {
+                    "answer": "It is a vendor blog with a secondhand mechanism description and an unusual CVE identifier, so check primary records.",
+                    "question": "Why should you verify the post independently?"
+                }
+            ],
+            "source": "orca.security",
+            "summary": "The post covers CVE-2026-139281, a critical flaw in the Linux kernel's IPv6 connection tracking. In the fragment reassembly code, a helper stores the offset of a Next Header field in an 8-bit variable. When a long chain of IPv6 extension headers pushes the offset past 255, the value wraps to zero. Connection tracking then records a transport-layer tuple that differs from the one the kernel delivers. The example is a packet logged as DNS traffic but delivered to another UDP port. Stateful iptables and nftables rules key on the tracked tuple, so blocked traffic can pass.\n\nThe article says the bug was introduced in 2006 and affects kernels from 2.6.15 through 7.3.x where IPv6 connection tracking is active. The attacker controls the header chain, so the outcome is deterministic, with no authentication or race. No public proof of concept or in-the-wild use was reported at writing. ANSSI is credited with the discovery.\n\nThe fix is a patched kernel. Distribution status varies, with some pending. Where patching is delayed, the post suggests disabling IPv6 on systems that do not need it or dropping IPv6 fragments at the network edge. This is a vendor blog rather than an advisory, and its mechanism description is secondhand, so readers should verify against the CVE record and kernel commits.",
+            "tags": [
+                "Linux kernel",
+                "netfilter",
+                "IPv6"
+            ],
+            "takeaways": [
+                "A narrow integer type in packet-parsing code can silently break firewall logic for decades.",
+                "Stateful firewalls depend on the kernel's view of a packet matching what is delivered. Any divergence is a bypass.",
+                "IPv6 extension header chains and fragment handling are historically fragile areas.",
+                "Exposure depends on the defragmentation module being loaded, which happens automatically with IPv6 conntrack or filtering.",
+                "Compensating controls include disabling IPv6 where unused and dropping IPv6 fragments at the border.",
+                "Distribution patch status differs, so check your own vendor tracker instead of the kernel version alone.",
+                "Vendor blogs are useful for triage but should be checked against primary sources such as the CVE record and commits.",
+                "Fleet inventory of kernel versions and active modules is what makes a fast response possible."
+            ],
+            "terms": [
+            ],
+            "title": "21-year-old Linux kernel flaw enables firewall bypass via crafted IPv6 packets",
+            "topic": "Security",
+            "url": "https://orca.security/resources/blog/21-year-old-linux-kernel-flaw-enables-firewall-bypass-via-crafted-ipv6-packets/",
+            "why": "It shows how a tiny type-width bug undermines stateful firewall policy and what a defender can do before patches land."
+        },
+        {
+            "category": "OSINT",
+            "level": "Junior",
+            "popularity": "Hacker News · 267 points",
+            "practice": [
+                "List five places in your own organization or project where a domain is published in print or docs. Check in a registrar lookup whether each is still owned by you.",
+                "Read about subdomain takeover and write a short explanation of how it differs from an expired top-level domain.",
+                "In a lab you control, build a small inventory of your domains with renewal dates and owners.",
+                "Draft a one-page policy for retiring a marketing campaign, covering domains, redirects and monitoring.",
+                "Search your own old repositories for links to domains and check which no longer resolve."
+            ],
+            "questions": [
+                {
+                    "answer": "By typing the address printed on a thrift-store shirt and finding that it did not load and was unregistered.",
+                    "question": "How was the lapsed domain discovered?"
+                },
+                {
+                    "answer": "Someone else could register it to impersonate the brand or serve misleading content to people who trust the printed address.",
+                    "question": "What is the security risk of a lapsed branded domain?"
+                },
+                {
+                    "answer": "Registered it and published a harmless page linking to the original campaign, with a non-affiliation disclaimer.",
+                    "question": "What did the author do with it?"
+                },
+                {
+                    "answer": "Dangling subdomains, abandoned packages and expired links in documentation.",
+                    "question": "Which other situations follow the same pattern?"
+                },
+                {
+                    "answer": "Track the domains it publishes, renew them, or redirect them after a campaign ends.",
+                    "question": "What should a company do to prevent this?"
+                }
+            ],
+            "source": "defyallchallenges.com",
+            "summary": "The author bought a faded Visual Studio shirt at a thrift store for three dollars. The back printed an address from a 2007 Microsoft campaign. Typing it in showed that the domain had lapsed and nobody owned it. The author registered it and built a small page that links to Microsoft's original campaign post and the launch video. The page credits the author and carries a non-affiliation disclaimer.\n\nThe post is light on technical depth. It is a short, honest story of a simple discovery method: read a printed address, check whether the domain is still registered, and see who controls it. The risk is not stated on the page, but it is easy to infer. Anyone who had registered the domain first could have impersonated the brand or hosted misleading content to people who trust the shirt. The page also notes analytics that set no cookies.\n\nIt is useful as a beginner-friendly example of dangling references: old addresses in print, docs or code that outlive the campaign that created them. The same pattern drives subdomain takeovers and abandoned package or link hijacking. Note that this page is a short narrative, not a detailed investigation, and the risk analysis here is inferred.",
+            "tags": [
+                "expired domains",
+                "OSINT",
+                "brand risk"
+            ],
+            "takeaways": [
+                "Printed URLs on merchandise, manuals and slides outlive the campaigns that created them.",
+                "Checking whether a referenced domain is still registered is a cheap first OSINT step.",
+                "An unowned domain that people still trust is a brand and phishing risk for the original owner.",
+                "The same dangling-reference pattern applies to subdomains, packages and documentation links.",
+                "Companies should keep a registry of domains they print or publish and renew or redirect them.",
+                "Registering a lapsed domain for harmless use still creates trademark confusion, so a disclaimer matters.",
+                "Responsible handling means not using such a domain to collect data or mislead visitors.",
+                "Curiosity plus a simple lookup can find real exposure without any exploitation."
+            ],
+            "terms": [
+                {
+                    "id": "T1566",
+                    "kind": "technique",
+                    "name": "Phishing",
+                    "text": "Adversaries may send phishing messages to gain access to victim systems. All forms of phishing are electronically delivered social engineering. Phishing can be targeted, known as spearphishing. In spearphishing, a specific individual, company, or industry will be targeted by the adversary. More generally, adversaries can conduct non-targeted phishing, such as in mass malware spam campaigns.",
+                    "url": "https://attack.mitre.org/techniques/T1566"
+                }
+            ],
+            "title": "Show HN: I found a dead Microsoft URL on a $3 shirt and registered it",
+            "topic": "Security",
+            "url": "https://defyallchallenges.com/",
+            "why": "A short, approachable OSINT story that teaches the dangling-reference pattern beginners can check in their own projects."
+        }
+    ]
+}
