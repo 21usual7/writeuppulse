@@ -1,0 +1,312 @@
+{
+    "date": "2026-12-09",
+    "generatedAt": "2026-12-09T08:05:20",
+    "items": [
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "lobste.rs · 34 points (security tag)",
+            "practice": [
+                "Read the Erlang documentation on the external term format and write down why accepting it from untrusted sources is risky, and what the safe-option flag does and does not guarantee.",
+                "In a test app you own, list every place that deserializes external data and classify each as safe format, validated, or dangerous.",
+                "Draw a blast-radius diagram for one of your own services: what secrets and keys does a compromised web process hold, and which could be moved to a key management service or short-lived credentials?",
+                "Write a short logging requirements list (process starts, database sessions, network flows, sensitive-table reads) for a lab environment and check which items you already collect.",
+                "Role-play a key rotation exercise for a lab package signer: document how clients would learn about a revoked key without a new client release."
+            ],
+            "questions": [
+                {
+                    "answer": "The service decoded data from an untrusted source with Erlang's binary_to_term, which let attacker-controlled data drive code paths and chain into command execution.",
+                    "question": "What was the root-cause weakness?"
+                },
+                {
+                    "answer": "A security researcher's AI agent, meant to test a local copy of hex.pm, ran against the production service instead.",
+                    "question": "Who caused the incident and how?"
+                },
+                {
+                    "answer": "They checked database read statistics for full table scans and compared a restored backup row by row, finding every difference explained by known activity.",
+                    "question": "How did Hex assess whether user data was read?"
+                },
+                {
+                    "answer": "The compromised servers could read it, so it can no longer be trusted. The new design signs through a key management service and uses a signed rotation list that clients fetch automatically.",
+                    "question": "Why is the registry signing key being replaced?"
+                },
+                {
+                    "answer": "There was no record of typed input or command output in the 76-second manual shell, so reading a few individual records could not be ruled out.",
+                    "question": "Which logging gap hurt the investigation most?"
+                }
+            ],
+            "source": "hex.pm blog (Hex, Erlang/Elixir package registry)",
+            "summary": "Hex follows up on its November 24 incident, in which someone ran commands on the hex.pm web servers. The cause turned out to be a security researcher's AI agent. It was meant to test a local copy of hex.pm but ran against production. The root bug was decoding untrusted data with Erlang's binary_to_term. The exploit chained through other libraries, and the same class of issue was fixed in Ash, Flop and Plausible.\n\nThe post gives a minute-by-minute timeline: reconnaissance on public pages from Nov 19, the first exploit request on Nov 23, 69 exploit requests in total, a 76-second manual shell, and a vulnerability report 51 minutes after the first request. Exposed data was limited to configuration names, one inter-server cookie and partial secrets. Hex used database read statistics and a row-by-row comparison against a restored backup to argue that no bulk user data was read. A few individual records read through the manual shell cannot be fully ruled out, so they advise a password and 2FA reset.\n\nThe remediation is the most useful part. Registry signing keys were readable by the compromised servers, so signing moves to a key management service with a signed, client-fetched rotation and revocation list. Long-lived cloud keys are replaced by short-lived identity-bound credentials, all secrets were rotated, logging was expanded, and servers now run on a read-only filesystem with limited egress.",
+            "tags": [
+                "incident-response",
+                "deserialization",
+                "key-management"
+            ],
+            "takeaways": [
+                "Deserializing untrusted input with a native term format is remote code execution waiting to happen. Use a plain data format or an explicit allow list.",
+                "A single long-lived signing key baked into clients makes emergency rotation slow, so design rotation and revocation in from the start.",
+                "Servers that hold more privileges than they need turn a small bug into a full secret leak.",
+                "Missing logs of process starts, typed input and command output limited how sure the team could be about data exposure.",
+                "Database read statistics and a restored backup can prove or disprove bulk data theft when other logs are missing.",
+                "Short-lived, identity-bound cloud credentials beat static storage keys.",
+                "An autonomous agent pointed at the wrong target is a real incident source, so test scoping matters.",
+                "Alerting on full reads of sensitive tables such as emails and API keys gives cheap early warning."
+            ],
+            "terms": [
+            ],
+            "title": "Security incident follow-up",
+            "topic": "Security",
+            "url": "https://hex.pm/blog/security-incident-follow-up",
+            "why": "A candid incident report that shows how a deserialization bug, an overprivileged server and thin logging combine, and what a solid recovery looks like."
+        },
+        {
+            "category": "Reverse",
+            "level": "Senior",
+            "popularity": "lobste.rs · 11 points (hardware, reversing tags)",
+            "practice": [
+                "Read the original CORDIC description and work through a few iterations of a pseudo-division on paper using a small table of constants.",
+                "Compute a logarithm by hand with a short series and compare its error to a Padé-style rational fit for inputs near one.",
+                "Study IEEE floating-point representation and explain why splitting exponent and significand simplifies a logarithm.",
+                "Read the 8087 patent and compare its description with the post's microcode flowchart.",
+                "Explore a public die-photo or ROM-extraction project and write a short description of how bits would be read from photographed cells."
+            ],
+            "questions": [
+                {
+                    "answer": "Multiplying by such a factor needs only a shift and an add, which is cheap in hardware, and the matching logarithm constants are stored in a small ROM.",
+                    "question": "Why are factors of the form one plus a power of two used?"
+                },
+                {
+                    "answer": "An iterative CORDIC-like pseudo-division reduces the input toward one, then a Padé approximation finishes the small remainder.",
+                    "question": "What are the two phases of the log computation?"
+                },
+                {
+                    "answer": "The iterative phase alone gives about 2 to the minus 16, and adding the Padé step reaches about 2 to the minus 64.",
+                    "question": "How accurate is each phase?"
+                },
+                {
+                    "answer": "It selects among cases, including a reciprocal path, so the remainder stays near one and cancellation is avoided.",
+                    "question": "Why does the microcode compare the significand to the square root of two?"
+                },
+                {
+                    "answer": "By photographing the exposed die, identifying the ROM and datapath, and converting ROM cell images to bits with classical machine learning.",
+                    "question": "How was the microcode obtained?"
+                }
+            ],
+            "source": "righto.com (Ken Shirriff)",
+            "summary": "Ken Shirriff reverse engineers how the 1980 Intel 8087 floating-point coprocessor computes base-2 logarithms. The work started from die photos taken after removing the metal lid and a 1648-word microcode ROM. The Opcode Collective turned those images into microcode data, using classical machine learning to classify the ROM cells. The author then annotated the microcode, traced the datapath and checked behavior against Intel documentation, the patent and papers by Nave and Kahan.\n\nThe log instructions use a hybrid method. A CORDIC-style pseudo-division with factors of the form one plus a power of two needs only shifts and adds, and constants from a ROM. Quotient bits go into a 16-bit shift register. A small rational Padé approximation then handles the remainder. The input is first split into cases around the square root of two, to avoid cancellation. Pseudo-multiplication reads the bits back in reverse order so the smallest constants are added first, which limits rounding error.\n\nThe log code is the biggest microcode routine, using 190 of the 1648 micro-instructions, and takes roughly 700 to 1100 cycles. CORDIC alone gives about 16 bits of accuracy and the Padé step reaches about 64 bits. The post also questions the popular story that Feynman invented the algorithm.",
+            "tags": [
+                "microcode",
+                "hardware-reversing",
+                "floating-point"
+            ],
+            "takeaways": [
+                "Microcode on old chips can be recovered from die photos, then decoded into a readable listing.",
+                "Shift-and-add iterations with precomputed constants avoid slow multiplication in hardware.",
+                "Hybrid designs combine an iterative method for coarse accuracy with a polynomial or rational fit for fine accuracy.",
+                "Handling the input near one separately avoids catastrophic cancellation in logarithms.",
+                "Summing small terms first reduces rounding error, which is why bits are read back in reverse order.",
+                "One shared routine can serve two instructions, with a single opcode bit choosing the path.",
+                "Accuracy goals set by William Kahan drove many design choices in the 8087.",
+                "Folklore about who invented an algorithm deserves checking against primary sources."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-188",
+                    "kind": "pattern",
+                    "name": "Reverse Engineering",
+                    "text": "An adversary discovers the structure, function, and composition of an object, resource, or system by using a variety of analysis techniques to effectively determine how the analyzed entity was constructed or operates. The goal of reverse engineering is often to duplicate the function, or a part of the function, of an object in order to duplicate or \"back engineer\" some aspect of its functioning.",
+                    "url": "https://capec.mitre.org/data/definitions/188.html"
+                }
+            ],
+            "title": "Inside the Intel 8087 chip: logarithm algorithms",
+            "topic": "Security",
+            "url": "http://www.righto.com/2026/12/intel-8087-logarithm-microcode.html",
+            "why": "A rare end-to-end hardware reverse engineering story, from die photos to a decoded microcode algorithm, with the numerical reasoning explained."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Senior",
+            "popularity": "lobste.rs · 12 points (security tag)",
+            "practice": [
+                "Read the paper and write a one-page threat model of a residential proxy network, naming customer, backhaul and exit roles.",
+                "In your own home or lab network logs, practice grouping outbound flows by destination and flagging long-lived connections to unfamiliar hosts.",
+                "Study X.509 certificate fields and list which could serve as a provider fingerprint.",
+                "Design a rolling indicator list process: how often to refresh, how to expire stale addresses, how to measure false positives.",
+                "Draft an internal notification message to a user whose device may be acting as a proxy exit, in plain language."
+            ],
+            "questions": [
+                {
+                    "answer": "The servers that exit devices connect to in order to receive customer traffic and return responses.",
+                    "question": "What is the backhaul in a residential proxy network?"
+                },
+                {
+                    "answer": "By reverse engineering the exit software of 17 providers and imitating client behavior, plus analyzing provider-specific certificates.",
+                    "question": "How did the authors discover backhaul servers?"
+                },
+                {
+                    "answer": "Exits at about 80% of connected institutions, with weekly and term-time patterns suggesting personal devices on campuses.",
+                    "question": "What did the flow data show?"
+                },
+                {
+                    "answer": "Institutions reported exits that arrived bundled with third-party software or through synchronized browser profiles.",
+                    "question": "Why does the paper doubt the user-installed framing?"
+                },
+                {
+                    "answer": "By matching their flow data against a rolling per-provider list of backhaul addresses to find internal devices acting as exits.",
+                    "question": "How can operators use the result?"
+                }
+            ],
+            "source": "arXiv (cs.NI / cs.CR)",
+            "summary": "Residential proxy providers route customer traffic through end-user devices called exits, and that traffic is often used for ad fraud, credential stuffing and scraping. Earlier work studied providers from the customer side or the exit side. This paper studies the backhaul servers that exits talk to, which gives network operators a new way to spot exits.\n\nThe authors reverse engineered the exit software of 17 providers, mimicked client behavior to enumerate backhaul servers, and analyzed provider-specific certificates. Over eight months they tracked about 3,900 backhaul addresses and built a rolling per-provider list usable on network flow data. Ten providers assign backhaul servers on request (five only to authenticated clients), and ten split backhaul by region.\n\nApplied to flow data from a large national research and education network, the list found exits at about 80% of connected institutions. Of 72 institutions notified, 47 responded. Responses suggested that many exits came bundled with other software or spread through synchronized browser profiles, which undermines the claim that users knowingly install them.\n\nNote: only the abstract page was available to me, so this summary rests on the abstract, not the full paper.",
+            "tags": [
+                "residential-proxies",
+                "network-measurement",
+                "threat-intel"
+            ],
+            "takeaways": [
+                "Looking at provider infrastructure rather than individual exit IPs gives more stable detection signals.",
+                "Reverse engineering client software shows how it finds and talks to its servers.",
+                "Provider-specific certificates can fingerprint a service.",
+                "Tracking indicators over months is needed because backhaul addresses change.",
+                "Many exits sit on personal devices on campus, shown by weekly and term-time traffic rhythms.",
+                "Exit software is often bundled or silently synced, so users may not know they host a proxy.",
+                "A notification campaign with the network operator turns measurement into real remediation.",
+                "Region-based backhaul splitting and authenticated assignment make enumeration harder."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-188",
+                    "kind": "pattern",
+                    "name": "Reverse Engineering",
+                    "text": "An adversary discovers the structure, function, and composition of an object, resource, or system by using a variety of analysis techniques to effectively determine how the analyzed entity was constructed or operates. The goal of reverse engineering is often to duplicate the function, or a part of the function, of an object in order to duplicate or \"back engineer\" some aspect of its functioning.",
+                    "url": "https://capec.mitre.org/data/definitions/188.html"
+                },
+                {
+                    "id": "T1110.004",
+                    "kind": "technique",
+                    "name": "Credential Stuffing",
+                    "text": "Adversaries may use credentials obtained from breach dumps of unrelated accounts to gain access to target accounts through credential overlap. Occasionally, large numbers of username and password pairs are dumped online when a website or service is compromised and the user account credentials accessed.",
+                    "url": "https://attack.mitre.org/techniques/T1110/004"
+                }
+            ],
+            "title": "Exit Signs: a Deep Dive into the Backhaul Infrastructure of User-Installed Residential Proxies",
+            "topic": "Security",
+            "url": "https://arxiv.org/abs/2612.07426",
+            "why": "It gives defenders a concrete way to spot residential proxy exits on their own networks and shows how reverse engineering feeds detection."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "lobste.rs · 6 points (security tag)",
+            "practice": [
+                "Read a datasheet of a microcontroller you own and list its boot protection features, then classify each into the five mechanisms.",
+                "Write a threat model for a simple secure boot chain, asking at each stage whether code, data or the pointer to it can be modified.",
+                "Study what debug access ports are and how disabling them is documented by one chip vendor.",
+                "Compare two vendors' documentation for locking flash regions and note which depend on correct customer configuration.",
+                "Take a public CTF or training challenge on secure boot concepts and explain the trust chain in your own words."
+            ],
+            "questions": [
+                {
+                    "answer": "Mask ROM is set at fabrication and identical across chips, while OTP is programmed once per device, which suits keys and identifiers.",
+                    "question": "What is the difference between mask ROM and OTP?"
+                },
+                {
+                    "answer": "Controller logic blocks writes rather than physical change, so a device can be erased unless erase protection is enabled.",
+                    "question": "Why is emulated OTP weaker than fuse-based OTP?"
+                },
+                {
+                    "answer": "Locking a later boot stage during execution, though the protection clears on reset and must be reapplied.",
+                    "question": "What is runtime immutability good for?"
+                },
+                {
+                    "answer": "A ROM patching feature reachable from the non-secure environment could leave a supposedly fixed ROM influenced.",
+                    "question": "What did the LPC55S69 example show?"
+                },
+                {
+                    "answer": "Emulated OTP fixes the bootloader location, configurable immutability locks its code, and runtime immutability protects the next stage.",
+                    "question": "How do the layers combine on the nRF54LM20?"
+                }
+            ],
+            "source": "danielmangum.com",
+            "summary": "The post asks how silicon actually makes the first stage of a device's trust chain immutable. It walks through five mechanisms: mask ROM fixed at fabrication, true one-time programmable memory made with fuses, emulated OTP in which memory controller logic blocks later writes, configurable immutability in which customer-set registers lock regions before the first instruction runs, and runtime immutability where software locks regions until reset.\n\nIt shows that the memory type alone does not tell you the guarantee. Emulated OTP and configurable immutability depend on the customer enabling protections such as erase protection and debug access limits. Otherwise an attacker could erase the device and load malicious firmware. The author cites a ROM patching capability on the NXP LPC55S69 that was exposed to the non-secure world, so even fixed ROM can be influenced.\n\nOn a Nordic nRF54LM20 example the layers combine: emulated OTP locks the bootloader's location, configurable immutability locks its code, and runtime immutability protects the next stage. The author argues vendors should make secure development easier than insecure development.",
+            "tags": [
+                "root-of-trust",
+                "secure-boot",
+                "firmware"
+            ],
+            "takeaways": [
+                "A root of trust is only as trustworthy as the guarantee that its code and data cannot change.",
+                "Mask ROM is fixed per chip design and suits initialization code, not per-unit keys.",
+                "True OTP is irreversible and suits public keys and device identifiers.",
+                "Emulated OTP can still be erased unless protections are enabled.",
+                "Configurable immutability locks regions from boot configuration before code runs.",
+                "Runtime immutability resets on reboot, so it only protects later stages.",
+                "Threat models should ask whether the code, the data, or the pointer to them can change.",
+                "Hidden features such as ROM patching can weaken an apparently immutable layer."
+            ],
+            "terms": [
+            ],
+            "title": "How Immutable is Your Immutable Root of Trust?",
+            "topic": "Other",
+            "url": "https://danielmangum.com/posts/how-immutable-rot/",
+            "why": "It explains in plain terms why \"immutable\" boot code is only as strong as its configuration, a useful lens for anyone studying secure boot."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "lobste.rs · 4 points (linux tag)",
+            "practice": [
+                "In a virtual machine you own, install a BIOS bootloader on a small FAT image and read the config format to understand labels and defaults.",
+                "Read the documentation of a bootloader of your choice and write down how a one-time boot entry is stored and cleared.",
+                "Compare how your distribution packages two similarly named tools and list where they differ.",
+                "Design on paper an A/B update flow with boot-once and describe what happens on a failed boot.",
+                "Read a mailing list thread about a confusing tool option and summarize what the documentation should have said."
+            ],
+            "questions": [
+                {
+                    "answer": "The installed syslinux was the mtools variant, which explicitly does not implement boot-once, even though the shared help text lists it.",
+                    "question": "Why did the boot-once option fail?"
+                },
+                {
+                    "answer": "It mounts the partition, needs root, and rewrites the auxiliary data vector in the loader file.",
+                    "question": "How does the other variant implement boot-once?"
+                },
+                {
+                    "answer": "Install the bootloader at build time with the mtools variant, and set boot-once at runtime with extlinux on the mounted partition.",
+                    "question": "What was the final solution?"
+                },
+                {
+                    "answer": "It lets a new system be tried once and falls back to the known-good one if it fails.",
+                    "question": "Why does boot-once matter for updates?"
+                },
+                {
+                    "answer": "It overrode build variables to build and install only the mounting variant.",
+                    "question": "Why did the team's older project work?"
+                }
+            ],
+            "source": "sigma-star.at",
+            "summary": "A team needed a boot-once fallback on a BIOS-only embedded Linux system with a FAT boot partition. The documented boot-once option of the syslinux tool failed with a message that an option was not implemented for this installer.\n\nThe cause is that Syslinux ships two different installers that are both named syslinux. One writes into a FAT image through mtools without mounting and without root, and explicitly rejects boot-once. The other mounts the partition, needs root, and implements boot-once by modifying the auxiliary data vector in the loader file. Both share an option parser and help text that advertise the flag, and Debian's packaging installs only the mtools variant.\n\nThe fix was to split the roles. The mtools installer sets up the bootloader in the image at build time, and the extlinux tool sets boot-once on the running, mounted system, where the update script already has root. Syslinux 6.03 or later is needed for an ADV fix. No patch or custom build was required. This one is not a security vulnerability story, but it ties to update-recovery reliability.",
+            "tags": [
+                "bootloader",
+                "embedded-linux",
+                "tooling"
+            ],
+            "takeaways": [
+                "Two programs with the same name can behave differently depending on packaging.",
+                "Shared help text can advertise features that one variant does not implement.",
+                "Reading source and release notes can resolve what the man page leaves unclear.",
+                "Boot-once is the base of safe update fallback: try the new entry once, then return to a known-good one.",
+                "Building images without root keeps CI pipelines safer.",
+                "Use each tool for its strength instead of forcing one to do everything.",
+                "The auxiliary data vector is where the next-boot choice is stored.",
+                "Check the distribution's build options when behavior differs from upstream documentation."
+            ],
+            "terms": [
+            ],
+            "title": "Playing Whack-a-Mole with Syslinux",
+            "topic": "Other",
+            "url": "https://sigma-star.at/blog/2026/12/playing-whack-a-mole-with-syslinux/",
+            "why": "A short, beginner-friendly debugging story about a confusing tool, with a clear lesson on reading source and packaging before blaming yourself."
+        }
+    ]
+}
