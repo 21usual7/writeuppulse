@@ -1,0 +1,290 @@
+{
+    "date": "2026-12-12",
+    "generatedAt": "2026-12-12T11:25:40",
+    "items": [
+        {
+            "category": "Reverse",
+            "level": "Senior",
+            "popularity": "Lobsters · 17 points; Hacker News · 10 points",
+            "practice": [
+                "Read the documentation on IOMMU and DMA protection, then check on your own Linux machine whether it is enabled and which devices are grouped together.",
+                "Sketch a secure boot chain for an imaginary camera, naming what verifies what at each stage and where per-device keys would live.",
+                "Load an open firmware image for a development board you own into a disassembler and locate the code that runs first and how it hands over control.",
+                "Solve beginner hardware or firmware challenges on a CTF platform that provides emulated targets.",
+                "Write a short threat model for a device you own, assuming the attacker has it in hand for an hour."
+            ],
+            "questions": [
+                {
+                    "answer": "It meant a PCIe peripheral could access system memory without restriction, so attaching a controllable device was enough to modify the running system.",
+                    "question": "Why was the absence of an IOMMU the key early finding?"
+                },
+                {
+                    "answer": "Stored firmware is encrypted but not authenticated at boot, so the signature on update files is not what enforces integrity on the device.",
+                    "question": "Why does the firmware update signature not protect the device much?"
+                },
+                {
+                    "answer": "It is part of the boot ROM, which is fixed in the chip and cannot be rewritten by an update.",
+                    "question": "Why can Sony not fix the serial boot mode on cameras already sold?"
+                },
+                {
+                    "answer": "The memory write command did not restrict its destination, so the stored reference value could be replaced with a known one.",
+                    "question": "What design weakness allowed the authentication check to be bypassed?"
+                }
+            ],
+            "source": "da.vidbuchanan.co.uk (David Buchanan)",
+            "summary": "David Buchanan studied a Sony Alpha 7 IV after looking into its C2PA content credentials, which raise the question of how well a camera protects its signing keys. The platform turned out to be weak: an end-of-life Linux kernel, no IOMMU, encrypted but unauthenticated storage, and secrets shared across every unit of a model.\n\nWith no IOMMU, a PCIe device attached through the memory card slot could read and write system memory, which led to a root shell. From there he unpacked the protected library that derives the firmware decryption key, mapped the three processors, and dumped their boot ROMs.\n\nThe boot ROM contains a serial boot mode on an accessory port, guarded by a short authentication value that is shared across the model, and its memory write command does not check the destination. This gives the highest privilege level to anyone with physical access, and it cannot be patched in existing cameras. Much of the analysis was done with help from an LLM agent.",
+            "tags": [
+                "bootrom",
+                "dma",
+                "firmware"
+            ],
+            "takeaways": [
+                "Without an IOMMU, any peripheral that can do DMA can effectively control the whole system.",
+                "Encryption without authentication hides firmware but does not stop anyone from changing it once the key is known.",
+                "A secret shared by every unit of a model means one extraction breaks them all.",
+                "Obfuscating a key derivation routine delays an analyst but does not protect the key.",
+                "Boot ROM flaws live in silicon, so firmware updates cannot remove them.",
+                "A debug or recovery path that runs before protections are enabled can sidestep secure boot entirely.",
+                "An authentication check is worthless if the caller can overwrite the reference value it compares against.",
+                "LLM agents can greatly speed up reverse engineering, but a human still has to steer them past wrong assumptions."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-188",
+                    "kind": "pattern",
+                    "name": "Reverse Engineering",
+                    "text": "An adversary discovers the structure, function, and composition of an object, resource, or system by using a variety of analysis techniques to effectively determine how the analyzed entity was constructed or operates. The goal of reverse engineering is often to duplicate the function, or a part of the function, of an object in order to duplicate or \"back engineer\" some aspect of its functioning.",
+                    "url": "https://capec.mitre.org/data/definitions/188.html"
+                }
+            ],
+            "title": "Sony's Camera BootROM Backdoor",
+            "topic": "Security",
+            "url": "https://www.da.vidbuchanan.co.uk/blog/sony-backdoor.html",
+            "why": "A full hardware-to-silicon reverse engineering story that shows how one missing protection opens the way to the next, down to an unpatchable boot ROM feature."
+        },
+        {
+            "category": "Cloud Security",
+            "level": "Middle",
+            "popularity": "Hacker News · 2 points; listed under the Lobsters security tag",
+            "practice": [
+                "In your own cloud account, review which workloads can reach the instance metadata service and restrict it for containers that do not need it.",
+                "Build a small lab with a VM running a container and verify with network rules that the container cannot reach host-only services.",
+                "Audit your own test server for secrets sitting in shell history, scheduled jobs and process arguments, then move them to a secrets manager.",
+                "Review the provisioning files of a lab VM you manage and remove any embedded passwords in favor of key-based login.",
+                "Work through cloud security scenarios on an intentionally vulnerable training environment that covers metadata and storage exposure."
+            ],
+            "questions": [
+                {
+                    "answer": "The unauthenticated metadata service returned provisioning data with a plaintext password for an account with passwordless sudo, and SSH accepted password logins.",
+                    "question": "What was the step that took the researchers from the container to the host VM?"
+                },
+                {
+                    "answer": "The host VM could access the root of the shared storage system, which held volume directories belonging to other customers.",
+                    "question": "Why was the impact cross-tenant and not limited to their own rented machine?"
+                },
+                {
+                    "answer": "Blocking tenant access to the metadata service, removing the password from provisioning data, or disabling password login over public SSH would each have stopped the path to root.",
+                    "question": "Which single controls would have broken the chain early?"
+                }
+            ],
+            "source": "lava.security (Michael Katchinskiy)",
+            "summary": "Researchers rented a single GPU pod on Runpod, a container running inside a virtual machine. From inside the container they could reach the host VM's metadata service without authentication, and its provisioning data contained a plaintext account password. That account had passwordless administrator rights, and SSH with password login was reachable from the internet, so they obtained root on the VM.\n\nThe host could see the root of a shared storage system holding about 164 TB across 826 volume directories, with read and write access. They also found writable provisioning packages, VPN keys, cloud and monitoring credentials, and cached container images left by earlier tenants. They limited validation to listing a small sample of entries.\n\nThe issue was reported on September 19, 2026, the first problem was addressed within an hour, and remediation was confirmed on September 28. Runpod said it affected one infrastructure provider and under 1% of its servers, and that its logs showed no other use of the account.",
+            "tags": [
+                "tenant isolation",
+                "metadata service",
+                "gpu cloud"
+            ],
+            "takeaways": [
+                "A metadata service reachable from tenant workloads turns provisioning data into an attack surface.",
+                "Provisioning configuration should never carry reusable passwords.",
+                "A container inside a VM is only as isolated as the network paths and secrets around it.",
+                "Storage that is scoped for the tenant may still be wide open to the host, so a host compromise becomes everyone's problem.",
+                "Writable provisioning packages can turn one compromised host into future ones, although the researchers did not confirm this path was used.",
+                "Secrets leak through shell history, scheduled task definitions and process arguments.",
+                "Cached images and layers from earlier customers must be wiped before a host is reused."
+            ],
+            "terms": [
+                {
+                    "id": "T1552.003",
+                    "kind": "technique",
+                    "name": "Shell History",
+                    "text": "Adversaries may search the command history on compromised systems for insecurely stored credentials.",
+                    "url": "https://attack.mitre.org/techniques/T1552/003"
+                }
+            ],
+            "title": "Cross-Tenant Escape in Neoclouds: From One GPU to 164 TB of Data in Runpod",
+            "topic": "Security",
+            "url": "https://lava.security/blog/runpod-security-vulnerability",
+            "why": "It is a clear example of how ordinary cloud misconfigurations stack up into a cross-tenant breach on GPU rental platforms."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "Hacker News · 3 points; Lobsters · 9 points",
+            "practice": [
+                "List the editor extensions on your own machine, remove the ones you do not use and decide on an update policy for the rest.",
+                "Review the permissions and expiry of your personal access tokens and replace broad ones with narrowly scoped ones.",
+                "In a test organization you own, explore the audit log and see which events remain after a workflow run is deleted.",
+                "Place a canary token among dummy secrets in your own test repository and confirm that you receive the alert when it is used.",
+                "Write a one-page response playbook for a stolen developer token, including the order in which you would rotate secrets."
+            ],
+            "questions": [
+                {
+                    "answer": "A malicious version of an editor extension on an employee's laptop harvested a GitHub CLI token.",
+                    "question": "How did the attacker get the first foothold?"
+                },
+                {
+                    "answer": "Deletion of workflow runs together with bulk downloads of repository archives.",
+                    "question": "Which combination of behaviors triggered detection?"
+                },
+                {
+                    "answer": "The audit log recorded the secrets passed to each workflow run.",
+                    "question": "How did responders know which secrets were exposed after the run logs were deleted?"
+                },
+                {
+                    "answer": "Tags and branches can be moved to new code, while a specific commit always refers to the same content.",
+                    "question": "Why pin third-party Actions to a full commit identifier?"
+                }
+            ],
+            "source": "blog.github.com",
+            "summary": "A malicious version of the Nx Console editor extension, part of a supply chain attack on the Nx ecosystem, stole a GitHub CLI token from an employee's laptop on May 18, 2026. The attacker used it to push workflows into internal repositories that printed the available secrets, then deleted the runs to hide the logs, and went on to download or clone about 4,300 private internal repositories.\n\nAutomated detection flagged the combination of run deletions and bulk archive downloads about 85 minutes after the initial compromise. Audit records still showed which secrets each deleted run had received, and canary tokens exposed later attempts against the internal API and Slack.\n\nGitHub revoked and rotated credentials, paused production deployments for about eight hours, and rotated the signing key for Enterprise Server updates. It reports no evidence of access to customer organizations or repositories. Planned changes include extension allowlisting, automatic revocation of tokens that behave unusually, undeletable run logs, and pinning third-party Actions to exact commits.",
+            "tags": [
+                "supply chain",
+                "incident response",
+                "ci secrets"
+            ],
+            "takeaways": [
+                "Editor extensions run with the developer's access and deserve the same scrutiny as any other dependency.",
+                "One token on one laptop can reach far if it has broad repository rights.",
+                "Deleting logs is itself a strong detection signal.",
+                "Audit records kept separately from job logs let responders work out what was exposed.",
+                "Canary tokens can reveal what an intruder does with stolen material.",
+                "Rotating secrets in order of privilege contains the most dangerous access first.",
+                "Reinstalling a Slack app does not necessarily rotate its token; a full uninstall is needed."
+            ],
+            "terms": [
+            ],
+            "title": "Update on the May 2026 GitHub security incident",
+            "topic": "Security",
+            "url": "https://blog.github.com/security/update-on-the-may-2026-github-security-incident/",
+            "why": "A first-hand incident account with a timeline, what detected the attacker, and the concrete controls being added afterwards."
+        },
+        {
+            "category": "Web",
+            "level": "Middle",
+            "popularity": "Hacker News · 163 points",
+            "practice": [
+                "Study server-side request forgery and SQL injection on an intentionally vulnerable training platform, then write down which defense would stop each.",
+                "Inventory the endpoints of a project you own and remove or block the deprecated ones.",
+                "In your own test environment, set up default-deny rules between two or three services and allow only the required connections.",
+                "Search your own application logs and LLM traces for accidentally stored keys and add redaction before storage.",
+                "Review the database role your own app uses and cut it down to the minimum rights it needs."
+            ],
+            "questions": [
+                {
+                    "answer": "A bug in the MCP server that allowed requests to be sent to internal systems.",
+                    "question": "What was the attacker's initial way into internal services?"
+                },
+                {
+                    "answer": "In plain-text data such as LLM traces, AI chats and SQL queries.",
+                    "question": "Where were most of the stolen AI keys found?"
+                },
+                {
+                    "answer": "Default-deny internal traffic, so each service can reach only what it actually needs.",
+                    "question": "Which architectural change addresses the movement between services?"
+                },
+                {
+                    "answer": "Rotate those secrets and stop sending them there.",
+                    "question": "What should users do if they had put secrets into prompts or events?"
+                }
+            ],
+            "source": "posthog.com",
+            "summary": "Between December 6 and 8, 2026, an attacker chained several flaws in PostHog, mostly hunting for AI provider keys. A bug in the MCP server let them send requests to internal services and read internal metrics and logs. They then used SQL injection on a deprecated internal endpoint and a validation logic bug to raise their account's access.\n\nWith that access they reached a data warehouse server, searched query logs and AI traces for secrets, ran commands and read its credentials. PostHog reports that 329 third-party AI provider keys were taken and names and email addresses of 321 customers were viewed, affecting under 0.5% of organizations.\n\nThe company closed each route, worked with providers to revoke keys and rotated internal secrets. It is moving to default-deny internal networking, narrower database credentials and automatic scrubbing of secrets from AI data. The post does not explain the exact mechanics of the individual bugs.",
+            "tags": [
+                "mcp",
+                "sql injection",
+                "postmortem"
+            ],
+            "takeaways": [
+                "A service that makes requests on a user's behalf must not be able to reach internal systems by default.",
+                "Deprecated endpoints keep their bugs until someone actually removes them.",
+                "Elevated access paths deserve their own strict identity checks and short lifetimes.",
+                "LLM traces, chat logs and query logs often contain secrets and should be treated as sensitive data.",
+                "Default-deny networking between services limits how far one flaw can carry an attacker.",
+                "Database servers should not be able to load unverified extensions or talk to the internet without need.",
+                "Attackers now actively target AI provider keys."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-89",
+                    "kind": "weakness",
+                    "name": "SQL Injection",
+                    "text": "The product constructs all or part of an SQL command using externally-influenced input from an upstream component, but it does not neutralize or incorrectly neutralizes special elements that could modify the intended SQL command when it is sent to a downstream component.",
+                    "url": "https://cwe.mitre.org/data/definitions/89.html"
+                },
+                {
+                    "id": "T1589.002",
+                    "kind": "technique",
+                    "name": "Email Addresses",
+                    "text": "Adversaries may gather email addresses that can be used during targeting. Even if internal instances exist, organizations may have public-facing email infrastructure and addresses for employees.",
+                    "url": "https://attack.mitre.org/techniques/T1589/002"
+                }
+            ],
+            "title": "The PostHog attack and what we're doing about it",
+            "topic": "Security",
+            "url": "https://posthog.com/blog/posthog-attack-dec-2026",
+            "why": "A very recent account of how a server-side request weakness in an AI integration became the way into internal systems."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "Lobsters · 35 points; a companion post on the same method had 308 points on Hacker News",
+            "practice": [
+                "Generate a sample with a fixed seed on your own computer, then regenerate it and confirm it is identical; change the seed and compare.",
+                "Mix a seeded random sequence into a spreadsheet of your own measurements and design a way to find it again.",
+                "Read the documentation of the default generator in a language you use and note how seeding works and why it is not suitable for secrets.",
+                "Take a public dataset and list which checks would distinguish real measurements from filler, then note the innocent explanations for each warning sign."
+            ],
+            "questions": [
+                {
+                    "answer": "A given generator and seed always produce the same sequence, so the sequence can be regenerated and compared value by value.",
+                    "question": "Why can generator output be recognized inside a dataset?"
+                },
+                {
+                    "answer": "The data may be a described simulation, or plotting software may have added random jitter to points.",
+                    "question": "Name two innocent reasons a paper's numbers could match a generator."
+                },
+                {
+                    "answer": "Only selected generators and fixed seeds were checked, and only papers with accessible source data could be scanned.",
+                    "question": "Why is the count of 500 papers considered a floor?"
+                },
+                {
+                    "answer": "No. It may be a placeholder or an undescribed simulation, although conclusions resting on that data still need re-examination.",
+                    "question": "Does a match prove fraud?"
+                }
+            ],
+            "source": "blacklight.science",
+            "summary": "Pseudorandom generators are deterministic: the same starting seed always produces the same sequence. Blacklight scanned source data from more than a million papers for sequences that common generators produce from common seeds. An exact match over many consecutive values and decimal places is practically impossible for real measurements.\n\nAfter setting aside legitimate uses, such as described simulations or jitter added to plots, the team reports 500 papers where matching numbers are presented as measured data with no disclosure, including some in high-profile journals. It estimates the true share of affected empirical papers is above 1%, and notes that this is an estimate.\n\nThe authors make no claims about intent, since some cases could be forgotten placeholders or undescribed simulations. A separate post by Dan Elton at moreisdifferent.blog describes an independent open-source scan using a similar method.",
+            "tags": [
+                "forensics",
+                "prng",
+                "data integrity"
+            ],
+            "takeaways": [
+                "A fixed seed makes pseudorandom output fully reproducible, and therefore recognizable.",
+                "An exact match of a long sequence is far stronger evidence than a statistical oddity.",
+                "Public source data is what makes this kind of checking possible.",
+                "Legitimate explanations have to be ruled out before a match means anything.",
+                "A match shows where numbers came from, not why they are there.",
+                "Searching only common generators and seeds misses cases, so results are a lower bound.",
+                "Simulated values should always be labeled as such."
+            ],
+            "terms": [
+            ],
+            "title": "Hundreds of papers report randomly generated numbers as data",
+            "topic": "Other",
+            "url": "https://blacklight.science/posts/papers-report-rng-data",
+            "why": "A beginner can follow it, and it shows that knowing how pseudorandom generators work makes a real forensic tool."
+        }
+    ]
+}
