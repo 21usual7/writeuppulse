@@ -1,0 +1,271 @@
+{
+    "date": "2026-12-13",
+    "generatedAt": "2026-12-13T08:20:08",
+    "items": [
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Hacker News · 317 points (the matching oss-security post)",
+            "practice": [
+                "Build a virtual Wi-Fi lab on your own Linux machine with simulated radios and hostapd, capture a normal WPA3 login and label each handshake stage.",
+                "Read the hostapd source that validates the security element during association and note which conditions could skip it.",
+                "Write a short design review of an imaginary driver, listing where station state must be reset after a rejected request.",
+                "Check which Wi-Fi driver your own router uses and whether its vendor or OpenWrt offers newer firmware.",
+                "Read the public specification of SAE and list every value that must be unpredictable, with the consequence if it is not."
+            ],
+            "questions": [
+                {
+                    "answer": "The session keys are derived from the master key, the two addresses and the two nonces. With the master key known and the router nonce guessable, an outsider can compute the same keys.",
+                    "question": "Why does the all-zero master key make the WPA handshake forgeable?"
+                },
+                {
+                    "answer": "The secret SAE values come from a generator with only 32 bits of state. Searching that state reveals the values and from them the login's master key, without the password.",
+                    "question": "What makes the SAE key recovery possible from a single captured login?"
+                },
+                {
+                    "answer": "The code runs in the kernel and the router is configured to panic on a kernel fault, so one bad pointer dereference reboots every radio band.",
+                    "question": "Why can a crash in this driver take the whole router offline?"
+                },
+                {
+                    "answer": "The protection check looks at the raw category value, while the dispatcher clears a bit before using it. A frame can therefore look unprotected-safe to one and be handled as a protected category by the other.",
+                    "question": "How does the protected management frame bypass work in principle?"
+                }
+            ],
+            "source": "subjective.work",
+            "summary": "The author audited mt_wifi, MediaTek's proprietary Wi-Fi driver used in routers from GL.iNet, ASUS, Xiaomi, TP-Link, Cudy and others. Testing combined over-the-air checks on one GL.iNet router with source review, binary reading, fuzzing and emulation. Unlike most Linux setups, where hostapd handles logins, this driver runs the handshakes and its own random number generator inside the kernel.\n\nThe findings include joining a WPA2 or WPA3 network without the password, because a WPS code path skips a security check and runs the handshake with an all-zero master key. A weak generator seeded from the kernel tick counter lets one captured WPA3 login reveal that login's master key. The article also lists ways to disconnect clients, crash the router and corrupt memory.\n\nThe author skipped coordinated disclosure, says LLMs helped find most issues and write the text, and notes that much was checked only in emulation or by reading code. Some fixes exist in MediaTek source but had not reached shipped firmware. The advice is to move to the open-source driver where possible.",
+            "tags": [
+                "wifi",
+                "kernel",
+                "randomness"
+            ],
+            "takeaways": [
+                "Moving authentication into a closed kernel driver removes the review that hostapd normally gets.",
+                "An optional feature path such as WPS can quietly bypass the checks enforced on the main path.",
+                "State left behind by a rejected request must not be trusted by the next one.",
+                "A handshake is only as strong as its key and nonce; a zero key and a guessable nonce leave nothing secret.",
+                "Cryptographic values must come from a cryptographic random generator, never from a small shift register seeded by uptime.",
+                "A protection check and the dispatcher must interpret a field the same way, or the gap between them becomes a bypass.",
+                "A fix in the chip vendor's source protects nobody until router vendors ship it.",
+                "Separate what was demonstrated on hardware from what was only inferred, as the author does."
+            ],
+            "terms": [
+            ],
+            "title": "SAEnguine: Wifi Auth Bypass (and more) on Mediatek Routers",
+            "topic": "Security",
+            "url": "https://subjective.work/blog/saenguine/en.html",
+            "why": "It shows what goes wrong when authentication, key generation and frame parsing all live in a closed kernel driver instead of well-reviewed userspace code."
+        },
+        {
+            "category": "Reverse",
+            "level": "Junior",
+            "popularity": "Lobsters · 8 points",
+            "practice": [
+                "Write a small program of your own that stores strings as resources, then find them in the compiled file with a disassembler.",
+                "Feed quoted and unquoted paths to a path splitting routine in a test program you wrote and compare the results.",
+                "Pick an open-source project, find a comment describing a compatibility workaround and trace its history in version control.",
+                "Solve beginner reverse engineering challenges on a CTF platform that require following a string back to the code that uses it."
+            ],
+            "questions": [
+                {
+                    "answer": "It detected a HyperTerminal command line with a trailing quote and retried the launch without that quote.",
+                    "question": "What did the WinExec special case do?"
+                },
+                {
+                    "answer": "The installer was compressed, and after unpacking the string was stored as two-byte wide characters in the program resources.",
+                    "question": "Why did the first text search inside the application find nothing?"
+                },
+                {
+                    "answer": "A path saved with surrounding quotes was split into parts, the closing quote stayed on the extension, and the program rebuilt the command from those parts.",
+                    "question": "Where did the stray quote come from?"
+                }
+            ],
+            "source": "joxeankoret.com (Joxean Koret)",
+            "summary": "Windows contained a special case in the WinExec function: if a command line ended in the HyperTerminal program name followed by a stray quote, Windows removed the quote and tried again. Joxean Koret set out to find when this appeared and which software needed it.\n\nSearching a collection of old system libraries placed the workaround roughly from Windows 2000 through Vista, and a comment in leaked source named Claris Works 5.0. The author unpacked the old installer, found the path strings stored as Windows resources, traced the code that used them, and saw that a quoted path split into parts left the quote attached to the file extension.\n\nThe likely trigger is a registry value saved with surrounding quotes, although how it got there remains an open question.",
+            "tags": [
+                "windows",
+                "software-archaeology",
+                "disassembly"
+            ],
+            "takeaways": [
+                "An odd special case in an operating system is often a compatibility fix for one particular application.",
+                "Comparing many versions of a binary shows when a behaviour appeared and disappeared.",
+                "Windows programs often store text as wide characters, so a plain text search can miss it.",
+                "Resource string identifiers can be traced to the code that loads them even when the disassembler does not link them for you.",
+                "Path splitting helpers do not remove quotes, so quoted input can produce a malformed extension.",
+                "Stating open questions honestly is part of a good investigation."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-188",
+                    "kind": "pattern",
+                    "name": "Reverse Engineering",
+                    "text": "An adversary discovers the structure, function, and composition of an object, resource, or system by using a variety of analysis techniques to effectively determine how the analyzed entity was constructed or operates. The goal of reverse engineering is often to duplicate the function, or a part of the function, of an object in order to duplicate or \"back engineer\" some aspect of its functioning.",
+                    "url": "https://capec.mitre.org/data/definitions/188.html"
+                }
+            ],
+            "title": "Software archaeology: a hard-coded check for Hyperterminal in WinExec??",
+            "topic": "Security",
+            "url": "http://joxeankoret.com/posts/the-winexec-hyperterminal-mystery/",
+            "why": "A friendly, complete reverse engineering investigation that starts with one odd string in a Windows library and ends at the program that caused it."
+        },
+        {
+            "category": "Web",
+            "level": "Senior",
+            "popularity": "PortSwigger Research · newest article, 12 December 2026; no vote counter seen",
+            "practice": [
+                "Run a local reverse proxy in front of a small application of your own and log which client headers reach the backend, then add rules that remove the internal ones.",
+                "Set up a local cache and test whether changing a query parameter that alters the response also changes the cache entry.",
+                "Work through the web cache poisoning labs on PortSwigger's Web Security Academy.",
+                "Read the Envoy documentation on internal versus external requests and draw the trust boundaries for a two-proxy deployment.",
+                "Configure retry limits in a local service mesh and measure how backend load changes as the limits change."
+            ],
+            "questions": [
+                {
+                    "answer": "The proxy signs the request with its own credentials, so an outsider gains the ability to set how the stored file is presented, for example as a web page.",
+                    "question": "Why are response override parameters dangerous behind a signing proxy?"
+                },
+                {
+                    "answer": "The cache treats the modified and normal requests as the same object, so the altered response is stored and served to later visitors.",
+                    "question": "How can an omission in the cache key spread the problem to other users?"
+                },
+                {
+                    "answer": "Envoy classifies the request as internal because it only sees a private proxy address, and so it stops removing internal headers sent by the client.",
+                    "question": "What misconfiguration lets internal Envoy controls be used from outside?"
+                },
+                {
+                    "answer": "Strip internal headers from external requests, configure trusted client address handling correctly and disable or restrict debugging in production.",
+                    "question": "What is the main defence recommended?"
+                }
+            ],
+            "source": "portswigger.net (Zakhar Fedotkin)",
+            "summary": "Zakhar Fedotkin studied features that work as designed but trust the client too much. Proxies in front of cloud storage that forward response override parameters can let a harmless file be rendered as a web page, and a cache that ignores those parameters can serve the altered version to others.\n\nTo search widely, the author collected about ten thousand header names from public code, tested which ones changed target behaviour, and passed leads to an AI agent pipeline in which one agent formed hypotheses and another reproduced them independently.\n\nThe results included internal headers accepted by Envoy when external traffic was mistaken for internal, causing heavy retry amplification, and Akamai debugging features that leaked internal variables and secrets. Chains led to script injection, cache poisoning, access to restricted content and exposed storage credentials. The recommended defence is to strip internal controls at the edge and restrict debugging in production.",
+            "tags": [
+                "cdn",
+                "cache-poisoning",
+                "misconfiguration"
+            ],
+            "takeaways": [
+                "A feature working exactly as documented can still be a vulnerability in the wrong trust zone.",
+                "If a proxy sees only another proxy's address, it may wrongly treat outside traffic as internal.",
+                "Anything that changes a response but is missing from the cache key is a cache poisoning risk.",
+                "Client control over retries and timeouts can turn one request into a flood against your own backend.",
+                "Debugging features in production leak variables, hostnames and sometimes credentials.",
+                "Separating a hypothesis agent from a verifying agent helps filter false findings.",
+                "The agent could find a leaked secret, but a human had to work out what it was for."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-141",
+                    "kind": "pattern",
+                    "name": "Cache Poisoning",
+                    "text": "An attacker exploits the functionality of cache technologies to cause specific data to be cached that aids the attackers' objectives. This describes any attack whereby an attacker places incorrect or harmful material in cache. The targeted cache can be an application's cache (e.g. a web browser cache) or a public cache (e.g. a DNS or ARP cache).",
+                    "url": "https://capec.mitre.org/data/definitions/141.html"
+                }
+            ],
+            "title": "Pwned as intended: weaponizing documentation at scale",
+            "topic": "Security",
+            "url": "https://portswigger.net/research/pwned-as-intended",
+            "why": "It shows how documented features of proxies, CDNs and service meshes turn into serious bugs when outside clients can reach controls meant for internal use."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Hacker News · 34 points",
+            "practice": [
+                "Draw the certificate chain for Passive Authentication and the separate chain that authorises readers, marking who trusts whom.",
+                "Create a toy certificate hierarchy on your own machine, perform a root rollover with a link certificate and check that old and new documents both verify.",
+                "Compare the sizes of classical and post-quantum signatures and estimate transfer time at the contactless rate the article gives.",
+                "Read the public ICAO specification for machine readable travel documents, focusing on the chip security part.",
+                "Make a cryptographic inventory for a project of your own, listing each key, its lifetime and how it would be replaced."
+            ],
+            "questions": [
+                {
+                    "answer": "That the data on the chip matches hashes signed by a document signer that chains to the issuing country's signing root.",
+                    "question": "What does Passive Authentication verify?"
+                },
+                {
+                    "answer": "A new root only affects newly issued documents, and existing passports stay valid for up to ten years with their keys fixed.",
+                    "question": "Why can a country not quickly remove P-256 from passports?"
+                },
+                {
+                    "answer": "The much larger signatures and certificates must cross a slow near-field link, adding close to half a second to an inspection.",
+                    "question": "Why is post-quantum signature size a practical problem here?"
+                },
+                {
+                    "answer": "Produce forged chip data that passes signature checks, although an officer can still examine the physical booklet.",
+                    "question": "What could an attacker do with a recovered country signing key?"
+                }
+            ],
+            "source": "unmitigatedrisk.com (Ryan Hurst)",
+            "summary": "Ryan Hurst walks through the cryptography of an electronic passport: opening the chip link, checking the issuing country's signature over the data, checking that the chip is genuine, and authorising a reader before fingerprints are released. Each step uses different keys with different lifetimes.\n\nUsing the certificate lists published through ICAO's directory, the author counts 601 distinct country signing keys, 49 of them on the two common 256-bit curves. Fourteen issuers still have a valid key on those curves. Many roots are trusted for well over ten years.\n\nA post-quantum move is harder than swapping algorithms: the signature material would grow from about 200 bytes to about 6,150 bytes over a slow contactless link. Hurst discusses Merkle Tree Certificates as one remedy and also advises minimising and encrypting the copies of travel records that agencies keep.",
+            "tags": [
+                "pki",
+                "post-quantum",
+                "epassport"
+            ],
+            "takeaways": [
+                "A passport issued today may still have to be verified ten years from now.",
+                "Proving the data is signed, proving the chip is genuine and proving the reader is allowed are separate mechanisms.",
+                "Keys fixed inside a chip at issuance cannot be rotated like server keys.",
+                "Recorded encrypted inspections could be decrypted later if the curve is broken.",
+                "Post-quantum signatures are much larger, which matters on a slow contactless link.",
+                "Distrusting a compromised national root also breaks every genuine document signed under it.",
+                "Copies of passport data held by agencies need data minimisation, per-record encryption and logged, limited decryption.",
+                "Migration goes in order: support the new algorithm, measure adoption, then retire the old one."
+            ],
+            "terms": [
+            ],
+            "title": "Where does P-256 live in a passport?",
+            "topic": "Security",
+            "url": "https://unmitigatedrisk.com/2026/12/where-does-p-256-live-in-a-passport/",
+            "why": "It explains how electronic passport inspection works and why replacing an algorithm takes a decade when the keys are carried in people's pockets."
+        },
+        {
+            "category": "Other",
+            "level": "Middle",
+            "popularity": "Hacker News · 28 points",
+            "practice": [
+                "On a development board you own, enable the readout protection and read the manual to map exactly when the chip checks it.",
+                "Record power traces of your own board booting with two different settings and find where they diverge.",
+                "Try beginner fault injection exercises on an educational training board built for that purpose, using low voltage methods.",
+                "Add redundant checks to a small firmware of your own and discuss which single faults each one would survive."
+            ],
+            "questions": [
+                {
+                    "answer": "It erases flash and memory before unlocking, so the firmware would be lost.",
+                    "question": "Why could the author not simply use the normal unlock procedure?"
+                },
+                {
+                    "answer": "By comparing power traces of a locked and an unlocked boot and noting where they diverge after reset.",
+                    "question": "How was the time window for the fault located?"
+                },
+                {
+                    "answer": "No. The pulse changed only temporary state in the chip, not the stored flash contents.",
+                    "question": "Was the protection permanently removed by the fault?"
+                }
+            ],
+            "source": "github.com/vegantransistor",
+            "summary": "The target was a Bosch Smart Home shutter controller built on an EFM32 Gecko microcontroller with its debug interface locked. The normal way to unlock it erases memory first, which would destroy the firmware the author wanted to read.\n\nThe author repurposed a second-hand electromagnetic compatibility burst generator, modified it to accept a precise external trigger, and timed the pulse from reset. Comparing power traces of locked and unlocked boots showed roughly when the protection decision happens; position and strength were then found by trial.\n\nA well-placed fault reopened debug access without a reset, and the firmware was read out. The disturbance was temporary and the device still worked afterwards. The underlying weakness had already been disclosed by LimitedResults in 2021.",
+            "tags": [
+                "hardware",
+                "fault-injection",
+                "firmware"
+            ],
+            "takeaways": [
+                "A protection bit read at boot can be disturbed at the moment the chip acts on it.",
+                "An unlock procedure that erases memory protects secrets only while the lock check itself holds.",
+                "Power measurements can reveal when locked and unlocked boots start to differ.",
+                "A low-jitter trigger matters more than expensive equipment.",
+                "Internal oscillators drift with temperature, so fault timing has to be searched rather than fixed.",
+                "Device resets give useful feedback when tuning pulse strength.",
+                "Products that need firmware secrecy should choose chips with tested resistance to fault injection."
+            ],
+            "terms": [
+            ],
+            "title": "Extracting the Firmware of a Smart Home Device with Electromagnetic Fault Injection (EM-FI)",
+            "topic": "Other",
+            "url": "https://github.com/vegantransistor/BoschSmartHome/blob/main/P2/README.md",
+            "why": "A concrete hardware hacking story showing how second-hand test equipment and power measurements defeated a debug lock on a smart home controller."
+        }
+    ]
+}
