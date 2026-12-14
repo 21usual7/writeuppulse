@@ -1,0 +1,263 @@
+{
+    "date": "2026-12-14",
+    "generatedAt": "2026-12-14T09:24:21",
+    "items": [
+        {
+            "category": "Web",
+            "level": "Senior",
+            "popularity": "Hacker News · 35 points; widely covered by security vendors and news sites (published Dec 8)",
+            "practice": [
+                "In a Windows Server virtual machine you own, install the December updates and write down an inventory of which sites use HTTP/2, caching and an explicit machineKey.",
+                "Rehearse a machineKey rotation on a test ASP.NET application and observe what happens to existing sessions and forms tickets.",
+                "Using logs from your own test IIS server, design a detection idea that correlates failed short-name requests with later partial-content responses from the same client.",
+                "Read the HTTP range request section of the HTTP semantics specification and list the edge cases a server has to reject or adjust.",
+                "Review a small project of your own for places where a length or count is cached before a filtering step changes the underlying collection."
+            ],
+            "questions": [
+                {
+                    "answer": "The range count is copied into a local variable before unsatisfiable ranges are removed, so the HTTP/2 and HTTP/3 builder walks a stale slot that should no longer exist.",
+                    "question": "What is the root cause of the over-read?"
+                },
+                {
+                    "answer": "Its response path reads the count after the adjustment, so the count and the list stay consistent.",
+                    "question": "Why is HTTP/1.1 not affected?"
+                },
+                {
+                    "answer": "The leak can expose the machineKey, which lets an attacker forge ViewState that ASP.NET accepts and deserializes.",
+                    "question": "How does a memory leak become code execution?"
+                },
+                {
+                    "answer": "A key that already leaked remains valid until it is replaced, whether or not the server is patched.",
+                    "question": "Why must keys be rotated after patching?"
+                }
+            ],
+            "source": "iis2bleed.com (Pietro Foroni and Daniele Farronato of HWG Sababa, Alessio Dalla Piazza of Equixly)",
+            "summary": "The authors found an over-read in http.sys, the Windows kernel driver that handles HTTP for IIS. In the HTTP/2 and HTTP/3 path, the number of requested byte ranges is copied into a local variable before unsatisfiable ranges are removed. The list shrinks but the copy does not, so the response builder also processes a vacated slot that still holds an open-ended value. Saturating arithmetic then turns it into a part that runs past the end of the cached response.\n\nOn IIS, small static files are cached next to each other, so the bytes past the buffer can belong to other files or other users' pages. By influencing what gets cached nearby, an attacker can expose the site configuration file, including the machineKey. With that key, forged ViewState can lead to code execution in ASP.NET applications that have an explicit key. A small leaking part that reaches unmapped memory can instead crash the server.\n\nMicrosoft fixed the flaw in the December 8, 2026 updates. The advisory stresses that exposed keys must be rotated, explains which interim mitigations only close one route, and describes traces to look for in logs.",
+            "tags": [
+                "http2",
+                "memory-disclosure",
+                "iis"
+            ],
+            "takeaways": [
+                "A value copied before a validation step can silently disagree with the data it is supposed to describe.",
+                "The same feature can be safe over HTTP/1.1 and broken over HTTP/2 and HTTP/3, because separate code paths order the same steps differently.",
+                "Saturating arithmetic prevents wraparound but can still produce a range that is far outside the real buffer.",
+                "Caching turns a modest over-read into disclosure of unrelated secrets, since neighbours in memory belong to other requests.",
+                "A leaked ASP.NET machineKey is as serious as code execution waiting to happen, because it lets an attacker sign data the server will trust.",
+                "Patching does not revoke a stolen key, so rotation is a separate and necessary step.",
+                "Mitigations that block the path to one sensitive file leave the underlying memory leak in place."
+            ],
+            "terms": [
+            ],
+            "title": "iis2bleed (CVE-2026-145705): HTTP/2 over-read in http.sys leaks IIS machineKey",
+            "topic": "Security",
+            "url": "https://iis2bleed.com/",
+            "why": "It traces one stale counter in a Windows kernel HTTP driver all the way to leaked ASP.NET secrets and, under certain conditions, code execution."
+        },
+        {
+            "category": "Malware",
+            "level": "Middle",
+            "popularity": "Hacker News · 98 points",
+            "practice": [
+                "Audit your own repositories for agent, editor and task settings that run anything automatically, and decide which ones you really need.",
+                "In a throwaway test repository, compare commit metadata with the platform's push and audit records to see which of them you can trust.",
+                "Review your own CI workflows and list every third-party step together with the secrets it can read.",
+                "Write a one-page incident runbook for a stolen developer token that puts the steps in a safe order.",
+                "Turn the published indicators into detection ideas and check them against inventory or logs from your own machines and accounts."
+            ],
+            "questions": [
+                {
+                    "answer": "Planted agent and editor settings run a setup script automatically at session start or folder open.",
+                    "question": "What makes opening a folder dangerous in this campaign?"
+                },
+                {
+                    "answer": "A stolen token added a workflow step to every pipeline it could push to, including repositories belonging to other owners.",
+                    "question": "How did the infection reach other people's accounts?"
+                },
+                {
+                    "answer": "The stealer installs a monitor that AIR says wipes user files if the token is revoked.",
+                    "question": "Why should you not revoke the token first on a compromised machine?"
+                },
+                {
+                    "answer": "The operator copied the previous commit's message and date, so only the push time reveals the change.",
+                    "question": "Why are commit timestamps unreliable here?"
+                }
+            ],
+            "source": "AIR Research Lab (Shay Lempert and Ariel Shadkhan), air.security",
+            "summary": "AIR describes a variant of the Shai-Hulud worm aimed at AI coding agents. Using stolen GitHub tokens, the operator adds small configuration files for several agents and editors to repositories the victim already controls. Opening such a folder causes the tool to run a large credential stealer. Commits reuse earlier messages and dates, so they blend into history.\n\nThe campaign also adds a step to CI pipelines that asks for secrets, which lets one token reach collaborators' repositories. In one burst, files landed in 345 repositories across 39 accounts in 44 minutes. Researchers statically analyzed six loader builds: they collect tokens, cloud and registry secrets, SSH keys and browser data, and include a destructive handler that AIR says triggers when the token is revoked.\n\nAIR found no evidence of what actually reached the operator's server from the pipeline wave. The post gives repository, account and host indicators, and a careful cleanup order.",
+            "tags": [
+                "supply-chain",
+                "ai-agents",
+                "credential-theft"
+            ],
+            "takeaways": [
+                "Agent and editor configuration files can execute code, so they deserve the same review as source code.",
+                "A trusted repository you own can become the delivery vehicle once a token with write access is stolen.",
+                "Commit dates and messages are controlled by whoever writes the commit, so push times and security logs are better evidence.",
+                "CI pipelines concentrate secrets, which makes a single injected step very valuable to an attacker.",
+                "Removing unauthorized changes without rotating the token leaves the door open, as the operator's rehearsal account showed.",
+                "With destructive malware, response order matters: inspect and isolate the machine before revoking tokens.",
+                "A repository that was clean when you cloned it may not be clean after your next update."
+            ],
+            "terms": [
+            ],
+            "title": "AI Hulud: A Live Malicious Campaign Targeting AI Agents Is Spreading Through 385 Repositories, Poisoning Configuration Files Agents Load",
+            "topic": "Security",
+            "url": "https://www.air.security/blog-posts/ai-hulud",
+            "why": "It shows how AI agent and editor configuration files have become an execution path for a self-spreading credential stealer."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Junior",
+            "popularity": "Lobsters · 132 points (published Dec 5)",
+            "practice": [
+                "Inspect a router you own and list its listening services, VPN clients, startup scripts and authorized SSH keys.",
+                "On a spare device or virtual OpenWrt instance, practice collecting and hashing evidence before making any change.",
+                "Set up your own small Tailscale network in a lab and study what exit nodes and advertised subnet routes allow and how approval works.",
+                "Write a timeline from file timestamps on a test system after making a few known changes, then check how accurate it is.",
+                "Draft a checklist for accepting second-hand hardware into your home or office network."
+            ],
+            "questions": [
+                {
+                    "answer": "Once routes were approved, they could reach devices on the home LAN and send traffic through the router's mobile connection.",
+                    "question": "What could the other network's members do with this router?"
+                },
+                {
+                    "answer": "The node was created on the day of the author's first message and later carried the author's surname.",
+                    "question": "Which evidence showed the setup was not accidental leftover configuration?"
+                },
+                {
+                    "answer": "No. The logs and counters were inconclusive, and only the network owner can see the control-plane usage records.",
+                    "question": "Was misuse of the access proven?"
+                },
+                {
+                    "answer": "The tools and weak defaults were part of the firmware image and other hidden mechanisms existed, so only replacing the firmware addressed them.",
+                    "question": "Why was disabling the services not considered enough?"
+                }
+            ],
+            "source": "blog.euhe.eu",
+            "summary": "The author bought a used 5G router and found it already logged in to someone else's Tailscale network, under a node name containing the author's surname. It offered itself as an exit node and advertised the home network. Before changing anything, the author dumped all storage partitions, hashed them and recorded processes, firewall rules and sockets.\n\nFile timestamps showed the VPN was set up on the day of the first contact with the seller, before the sale was agreed. The firmware also had a passwordless root shell on the network, services listening on every interface, a modified kernel and dormant mechanisms for running remote scripts. Several other routers in the same network suggest other buyers may be affected.\n\nThe author could not prove the access was ever used and says so. The router was rebuilt with a clean OpenWrt-based firmware instead of relying on disabling services.",
+            "tags": [
+                "forensics",
+                "routers",
+                "second-hand-hardware"
+            ],
+            "takeaways": [
+                "A used network device should be treated as compromised until it has been reflashed with firmware you trust.",
+                "A legitimate VPN tool can act as a backdoor when it is logged into someone else's account.",
+                "Capture and hash evidence before you change or disable anything.",
+                "Timestamps can establish a timeline that contradicts what a person tells you.",
+                "A factory reset may remove stored settings while leaving the bundled tools and weak defaults in the firmware.",
+                "Separate what a configuration permitted from what you can show actually happened.",
+                "Services listening on all interfaces widen the damage once any one network path is exposed."
+            ],
+            "terms": [
+            ],
+            "title": "My second-hand 5G router came with a Tailscale backdoor named after me",
+            "topic": "Security",
+            "url": "https://blog.euhe.eu/posts/second-hand-router-backdoor/",
+            "why": "It is an easy-to-follow, evidence-first investigation of a used device that arrived already joined to a stranger's network."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Hacker News · 243 points for the related CVE entry",
+            "practice": [
+                "Solve lattice and biased-nonce challenges on a cryptography learning platform such as CryptoHack.",
+                "Work through the ECDSA signing equation on paper and show why knowing a nonce exposes the private key.",
+                "Check which SSH server and key types your own routers and embedded devices use, and plan the upgrade.",
+                "Read the constant-time multiplication approach in a well-reviewed library and explain in your own words how it avoids secret-dependent work."
+            ],
+            "questions": [
+                {
+                    "answer": "The signing time reveals when the upper words of the secret nonce are zero, which means the nonce is unusually short.",
+                    "question": "What exactly leaks?"
+                },
+                {
+                    "answer": "Many signatures with known short nonces form a hidden number problem that lattice methods can solve for the key.",
+                    "question": "How does partial nonce knowledge reveal the private key?"
+                },
+                {
+                    "answer": "With smaller words, a zero upper word is much more likely, so useful samples appear far more often.",
+                    "question": "Why do 32-bit builds need far fewer signatures than 64-bit builds for P-256?"
+                },
+                {
+                    "answer": "Builds that use the system copy of libtomcrypt need that library fixed as well.",
+                    "question": "Why is a shared library relevant when patching Dropbear?"
+                }
+            ],
+            "source": "github.com/libtom/libtomcrypt (issue quoting the Dropbear advisory; CVE-2026-146431)",
+            "summary": "The issue reports that the elliptic curve multiplication used by libtomcrypt, and therefore by Dropbear SSH, is not constant time: it skips work for upper words of the secret nonce that are all zero. The difference is about 200 microseconds on a modern desktop processor, which the quoted write-up considers observable over a network.\n\nEach signature whose timing reveals a short nonce gives an attacker partial information about it. With enough such samples, lattice methods for the hidden number problem can recover the long-term private key. The estimates, under ideal timing measurement, range from a few thousand handshakes for P-256 on 32-bit builds to millions on 64-bit builds and far more for larger curves on 64-bit.\n\nThe issue was closed on December 11 after a fix in libtomcrypt, and Dropbear shipped its own fix in version 2026.95. It is a brief report rather than a long tutorial, so follow its references for the lattice mathematics.",
+            "tags": [
+                "side-channel",
+                "ecdsa",
+                "ssh"
+            ],
+            "takeaways": [
+                "ECDSA security depends on keeping even a few bits of each nonce secret, not only the private key itself.",
+                "An optimization that skips zero words makes running time depend on secret data.",
+                "Rare events still matter when an attacker can request as many signatures as they like.",
+                "Word size changes how often the leak occurs, so the same code is much easier to attack on some platforms.",
+                "A small timing difference can be measurable across a network with enough samples.",
+                "Fixing an application may also require updating a shared cryptographic library it links against."
+            ],
+            "terms": [
+            ],
+            "title": "Timing leakage in ltc_ecc_mulmod_timing",
+            "topic": "Security",
+            "url": "https://github.com/libtom/libtomcrypt/issues/837",
+            "why": "This short primary report shows how skipping a few zero words during signing can expose a server's long-term ECDSA key."
+        },
+        {
+            "category": "Other",
+            "level": "Senior",
+            "popularity": "Hacker News · 61 points",
+            "practice": [
+                "Build a tiny program of your own at different optimization levels and compare which function names survive in each binary.",
+                "Inspect the debug information of that program with a DWARF viewing tool and find where an inlined function ended up.",
+                "On a test database you control, trace lock activity during two conflicting transactions and check the results against the database's own lock views.",
+                "Read the DWARF specification section on inlined subroutines and location descriptions."
+            ],
+            "questions": [
+                {
+                    "answer": "The calls may have been inlined or moved into renamed or split copies that the name does not cover.",
+                    "question": "Why can tracing by function name miss calls in an optimized build?"
+                },
+                {
+                    "answer": "It maps every copy of a function to its definition, address range and parameter locations.",
+                    "question": "What does DWARF add?"
+                },
+                {
+                    "answer": "The compiler may have optimized them away, so no location holds the value at the probe point.",
+                    "question": "Why can some parameters not be read?"
+                },
+                {
+                    "answer": "Frame pointers, because the kernel does not use DWARF to unwind the stack.",
+                    "question": "What is still needed for good stack traces?"
+                }
+            ],
+            "source": "jnidzwetzki.github.io (Jan Nidzwetzki)",
+            "summary": "The author's lock tracing tools for PostgreSQL used to need a debug build. Production builds are optimized and usually stripped: functions get inlined, split, cloned or renamed, so attaching probes by name silently misses calls, and parameters may no longer be where the calling convention suggests.\n\nThe solution is to read DWARF debug information from the distribution's debug symbol package. It links every copy of a function to its original definition, its address range and the location of each parameter, so the tool can place a probe on each copy and read values from the right place.\n\nSupport is experimental and has limits: stack traces still need frame pointers, inlined copies have no return probes, some parameters are optimized away, functions merged by link-time optimization cannot be told apart, and only x86_64 and arm64 are supported.",
+            "tags": [
+                "ebpf",
+                "dwarf",
+                "postgresql"
+            ],
+            "takeaways": [
+                "A function in source code can exist as several different copies in the compiled binary, or as none you can name.",
+                "Probing by symbol name can produce incomplete results without any error.",
+                "Stripping removes static function names, leaving mostly the dynamically exported ones.",
+                "Each copy of a function can keep its parameters in different places, so one reading rule is not enough.",
+                "Separate debug symbol packages let you observe production binaries without rebuilding them.",
+                "Debug information does not solve everything, since kernel stack unwinding still relies on frame pointers.",
+                "Knowing what a tracer cannot see is as important as knowing what it reports."
+            ],
+            "terms": [
+            ],
+            "title": "Tracing PostgreSQL Production Builds with eBPF and DWARF",
+            "topic": "Other",
+            "url": "https://jnidzwetzki.github.io/2026/12/12/tracing-postgresql-production-builds-ebpf-dwarf.html",
+            "why": "It explains clearly why optimized binaries defeat naive function tracing and how debug information recovers the missing map."
+        }
+    ]
+}
