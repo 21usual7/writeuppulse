@@ -1,0 +1,298 @@
+{
+    "date": "2026-12-15",
+    "generatedAt": "2026-12-15T08:33:57",
+    "items": [
+        {
+            "category": "Other",
+            "level": "Senior",
+            "popularity": "Hacker News · 271 points, 78 comments; GitHub · 232 stars",
+            "practice": [
+                "On your own laptop, read about which sensors your operating system exposes to normal apps and whether any permission or indicator protects them, then write down a threat model for each sensor.",
+                "Take a public dataset of time-series sensor data and practise building a leave-one-group-out evaluation, comparing the result with a random split to see how much leakage inflates accuracy.",
+                "Read the BRUTUS paper cited by the repo and list which assumptions (training data, device model, surface) each result depends on.",
+                "Design a control experiment, like misalignment or shuffling, that would test whether a claimed ML signal comes from the intended cause, and apply it to a toy dataset you create yourself.",
+                "Review the repo's limitations section and propose two defensive ideas at the OS level, then rank them by cost and by how an adaptive attacker could defeat them."
+            ],
+            "questions": [
+                {
+                    "answer": "Each key press flexes and twists the chassis slightly, and the pattern depends on where the key sits. A model trained on the user's typing can learn to map those tiny vibrations to keys.",
+                    "question": "Why does a laptop accelerometer or gyroscope reveal which key was pressed?"
+                },
+                {
+                    "answer": "It raised right-key accuracy from about 38% to about 68%. Shifting the gyroscope data out of alignment or shuffling it between keystrokes dropped accuracy sharply, so the signal came from the keystrokes themselves.",
+                    "question": "What did adding the gyroscope change, and how did the author check the gain was real?"
+                },
+                {
+                    "answer": "Random splits put neighbouring keystrokes from the same session in both training and test sets, which leaks information and inflated results to 94%. Holding out whole sessions measures generalisation.",
+                    "question": "Why is leave-one-session-out evaluation more trustworthy than random splits here?"
+                },
+                {
+                    "answer": "Only one typist and one laptop model were tested, there are no cross-day results, and the attacker needs labelled typing from the same person on the same machine to train the model.",
+                    "question": "What are the main limits on real-world exploitation?"
+                },
+                {
+                    "answer": "By reading a system idle-time counter that resets whenever a key is pressed, which the author reports matched nearly all key presses within a few milliseconds.",
+                    "question": "How can an attacker get keypress timing without special permissions?"
+                }
+            ],
+            "source": "github.com/ds-kimi (Kimi Kuc)",
+            "summary": "keytremor is an open-source project that reimplements a published side-channel idea (credited to the BRUTUS paper): a MacBook's built-in accelerometer and gyroscope can reveal which keys the user presses. On macOS 26 the author reports that any app can read these sensors at roughly 800 samples per second with no permission prompt and no indicator. Each keypress flexes the chassis slightly in a way that depends on key position, and a small neural network trained on the victim's own labelled typing maps a 130 ms sensor window to a key. A language model then turns noisy per-key guesses into words, deciding spaces and backspaces itself.\n\nOn one typist and one MacBook Air M5 (about 17,000 keystrokes, leave-one-session-out evaluation), accelerometer alone gave about 38% top-1 key accuracy, while adding the gyroscope raised it to about 68% (88% in the top three) and about 88% of characters after language-model decoding. The author audited the gyroscope gain by shifting or shuffling the alignment, and the gain collapsed, which suggests the signal really comes from keystrokes. Key-down timing can be approximated without permissions from a system idle-time counter that resets on key presses.\n\nThe author is candid about limits: one person, one laptop model, no cross-day tests, and the attacker needs labelled typing from the same person on the same machine to train. The repo also ships defensive tools: a way to list which processes have the motion sensor open, a leakage checker, and an experimental shield that jams the sensor with trackpad haptics.",
+            "tags": [
+                "side-channel",
+                "macOS",
+                "ML"
+            ],
+            "takeaways": [
+                "Motion sensors are a side channel: physical vibration from typing leaks which key was pressed, even without any keyboard permission.",
+                "Fusing multiple sensor channels mattered a lot: adding the gyroscope lifted key accuracy from about 38% to about 68%.",
+                "A language model on top of noisy per-key guesses recovers far more text than raw classification, because language structure corrects errors.",
+                "Evaluation design matters: random train/test splits leaked session data and inflated results to 94%, while leave-one-session-out gave honest numbers.",
+                "The author ran a control (misaligned and shuffled gyroscope data) to prove the gain was real and not a leakage artifact; this is good practice for any ML security claim.",
+                "Timing of keypresses can be inferred indirectly from an unrelated system counter, so removing one permission does not remove the side channel.",
+                "The attack needs per-user, per-device training data, which limits real-world risk but not the principle.",
+                "Defenses are hard: jamming with haptics is experimental and may fail against an attacker who retrains with the jamming active."
+            ],
+            "terms": [
+            ],
+            "title": "MacBooks can feel what you type: read keystrokes from the built-in motion sensor",
+            "topic": "Other",
+            "url": "https://github.com/ds-kimi/keytremor",
+            "why": "A rigorous, honestly caveated side-channel study showing how ML evaluation design and control experiments decide whether a security claim holds up."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Lobsters · 12 points (dated 2026-12-13)",
+            "practice": [
+                "Generate a few hundred strings with a deliberately bad generator that steps through an alphabet linearly, then practise detecting the pattern by tabulating differences between neighbouring characters.",
+                "Compute the real entropy of a few toy key generators on paper (fixed offset, small seed, full random) and compare with their nominal length.",
+                "Audit your own repositories for secrets of unknown origin and write down how each was generated and where it should be rotated.",
+                "Read about how JWT signature verification works and explain in your own words what an attacker gains from a weak HMAC secret.",
+                "Study how floating-point rounding can produce periodic slips in a sequence, using a spreadsheet of your own."
+            ],
+            "questions": [
+                {
+                    "answer": "The characters came from a 66-symbol cycle and each one was a nearly constant number of steps after the previous one, with step sizes alternating and occasional slips.",
+                    "question": "What structure did the analysis find in the generated keys?"
+                },
+                {
+                    "answer": "They followed a linear formula with a per-batch offset, so an attacker only needs to guess a few parameters. The author estimates around 15 bits of entropy.",
+                    "question": "Why were the keys far weaker than their advertised size?"
+                },
+                {
+                    "answer": "Floating-point rounding and integer truncation in the generator's index formula.",
+                    "question": "What likely explains the slips in the pattern?"
+                },
+                {
+                    "answer": "Treat it as compromised, rotate it, check for unauthorized access or forged tokens, and generate new secrets locally with a cryptographically secure random source.",
+                    "question": "What should someone do if they used a key from this site?"
+                },
+                {
+                    "answer": "The server may log, reuse or generate predictable keys, so the user has no guarantee that the secret is private or random.",
+                    "question": "Why is server-side key generation a bad idea in general?"
+                }
+            ],
+            "source": "dram.page (dramforever, with Hoshino Lina)",
+            "summary": "The article analyses keys produced by allkeysgenerator.com, a now-dead web generator that advertised random encryption keys of up to 4096 bits. A suspiciously structured configuration key led Hoshino Lina to a public paste of about a thousand similar keys. Analysis showed that the characters formed a single 66-character cycle, and each character was almost always a fixed number of steps after the previous one in that cycle, with step sizes alternating between two values and occasional slips.\n\nThe author's hypothesis is that each character index follows a linear formula in the position and a per-batch offset, truncated to integers, and that floating-point rounding explains the slips. The fitted constants reproduce the dataset exactly. The keys are 512 characters long, yet the author estimates only about 15 bits of real entropy per key, and keys inside a batch are strongly correlated.\n\nThe keys are used widely on GitHub, mostly as JWT signing secrets and symmetric keys, and were recommended in tutorials. The advice is to treat any such key as compromised, rotate it, check for forged access, and generate secrets locally with a cryptographically secure source. The exact original algorithm is still unconfirmed.",
+            "tags": [
+                "weak-keys",
+                "entropy",
+                "JWT"
+            ],
+            "takeaways": [
+                "Key length is not entropy: 512 characters carried only about 15 bits of real randomness.",
+                "Tabulating differences between neighbouring characters is a cheap way to spot non-random structure.",
+                "Occasional deviations from a pattern, like the slips here, can point to numerical details such as floating-point rounding in the generator.",
+                "Keys from the same batch were correlated, so even a secure-looking key can weaken its siblings.",
+                "Never let a remote website generate your secrets; the server sees or controls them.",
+                "Weak JWT secrets let attackers forge tokens, including admin tokens, so rotation matters more than patching.",
+                "Expired domains and dead tools still leave long-lived weak secrets in public repositories.",
+                "Searching public code for known-weak key sources is a practical defensive audit."
+            ],
+            "terms": [
+            ],
+            "title": "The case of the linear key: allkeysgenerator",
+            "topic": "Security",
+            "url": "https://dram.page/p/allkeysgenerator-weak/",
+            "why": "A detective story in statistical cryptanalysis: how a weak 'random key' generator was spotted from structure in a public key dump, with real-world fallout for JWT secrets."
+        },
+        {
+            "category": "Crypto",
+            "level": "Senior",
+            "popularity": "Lobsters · 5 points (advisory issued 2026-12-14)",
+            "practice": [
+                "Work through, on paper, how two ECDSA signatures with the same nonce let you solve for the private key, using small toy numbers.",
+                "Read RFC 6979 and FIPS 186-5 sections on converting hashes to integers and write down how leftmost-bits truncation works when the order has 521 bits.",
+                "Take the published known-answer test vectors for P-521 and check whether your preferred crypto library passes them.",
+                "Review your own signing code or a library you use and list all places a hash is converted to a scalar, noting which spec sections apply.",
+                "Write a short risk assessment for an organisation using P-521 keys: which keys to rotate and how to prove they were or were not exposed."
+            ],
+            "questions": [
+                {
+                    "answer": "It kept the low 521 bits of a 66-byte prehash rather than the leftmost 521 bits that the standards require.",
+                    "question": "What exactly did the buggy conversion do wrongly?"
+                },
+                {
+                    "answer": "The nonce is derived from the leftmost bits while the message scalar comes from the low bits, so two prehashes differing only in the low 7 bits give the same nonce but different message scalars.",
+                    "question": "Why does that lead to nonce reuse?"
+                },
+                {
+                    "answer": "With the same r and two different s values, an attacker can solve the signature equations for the nonce and then for the private key.",
+                    "question": "Why does same nonce with different signatures expose the private key?"
+                },
+                {
+                    "answer": "Prehashes of 65 bytes or fewer (including SHA-512 digests), and byte-aligned curves like P-256, P-384 and secp256k1.",
+                    "question": "Which configurations are not affected?"
+                },
+                {
+                    "answer": "Rotate P-521 keys that may have signed long prehashes, and avoid re-signing the same long prehash with the same key across the upgrade.",
+                    "question": "What must users do beyond upgrading?"
+                }
+            ],
+            "source": "rustsec.org (RustSec advisory, RustCrypto ecdsa)",
+            "summary": "This advisory describes a bug in the RustCrypto ecdsa crate, version 0.17.0 and its release candidates from rc.23. When a prehash is turned into the message scalar for a curve whose order is not a whole number of bytes, in practice P-521, the code keeps the low 521 bits of the first 66 bytes instead of the leftmost 521 bits required by FIPS 186-5, SEC1 and RFC 6979.\n\nThe separate rfc6979 crate does follow the standard, so within one signature the nonce comes from the leftmost bits while the message scalar comes from the low bits. Two prehashes differing only in the low 7 bits of the last byte give the same deterministic nonce but different message scalars. Two signatures with the same r and different s values then let an attacker solve for the nonce and the private key.\n\nOnly prehashes of 66 bytes or more are affected, so ordinary SHA-512 digests and byte-aligned curves such as P-256, P-384 and secp256k1 are safe. The fix is ecdsa 0.17.1 with a proper leftmost-bits conversion, plus rotating any P-521 keys that may have signed long prehashes. The advisory also warns against re-signing the same long prehash across the upgrade.",
+            "tags": [
+                "ECDSA",
+                "nonce-reuse",
+                "Rust"
+            ],
+            "takeaways": [
+                "Deterministic ECDSA nonces are safe only if the nonce derivation and the signed value are consistent; here they used different bit selections.",
+                "Reusing a nonce with two different messages leaks the private key, a classic failure that reappears in new forms.",
+                "Off-by-bits bugs appear only when the group order is not byte-aligned, which is why P-521 was singled out.",
+                "Interoperability failures (signing a different integer than the standard) can be an early clue to a deeper security flaw.",
+                "Exploitability depended on the attacker controlling or choosing a long prehash; a normal message-hash flow needs grinding about 1 in 128 tries.",
+                "The fix is not just upgrading: keys that may have been exposed must be rotated.",
+                "Re-signing the same prehash after the fix can again reveal the key, because the nonce stays and the message scalar changes.",
+                "Splitting a primitive across two crates created an inconsistency; cross-crate test vectors would have caught it."
+            ],
+            "terms": [
+            ],
+            "title": "RUSTSEC-2026-0675: ecdsa: P-521 prehash signing reuses the RFC 6979 nonce and discloses the private key",
+            "topic": "Security",
+            "url": "https://rustsec.org/advisories/RUSTSEC-2026-0675.html",
+            "why": "A compact, precise root-cause analysis of how a bit-selection mismatch turns deterministic ECDSA into a private-key leak."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Junior",
+            "popularity": "Hacker News · 251 points, 83 comments",
+            "practice": [
+                "List every place on your own machine where plaintext secrets live (env files, shell history, config dirs) and plan a migration to a secret manager.",
+                "Set spending limits and expiry on the API keys of one service you own and document the blast radius if it leaked.",
+                "Configure deny rules or a sandbox for a coding agent on a throwaway project and test what it can and cannot read.",
+                "Install a secret scanner as a commit hook in a test repository and see what it flags in the history.",
+                "Enable a minimum release age in your package manager and write down what it would have blocked in a past incident you read about."
+            ],
+            "questions": [
+                {
+                    "answer": "A coding agent read an environment file containing a plaintext OpenAI key, which had no hard limit and a long expiry; the exact path was not proven.",
+                    "question": "What was the most likely cause of the key leak?"
+                },
+                {
+                    "answer": "Hard spending limits per organisation and project, model allow-lists, short expiry, and provider allow-lists with budgets on router keys.",
+                    "question": "Which controls limit the damage if a key leaks anyway?"
+                },
+                {
+                    "answer": "Secrets live in a password manager and are inserted only when a command runs, so no plaintext file exists for agents or malware to read.",
+                    "question": "How does runtime secret injection improve security?"
+                },
+                {
+                    "answer": "Malicious versions are often detected within days, so waiting a few days before installing new releases avoids many supply-chain attacks.",
+                    "question": "Why use release-age cooldowns for packages?"
+                },
+                {
+                    "answer": "A password manager compromise, kernel exploits, sandbox escapes, human error and backdoors on remote machines.",
+                    "question": "What residual risks does the author admit?"
+                }
+            ],
+            "source": "mrlokans.work",
+            "summary": "The author received a notice about suspicious usage on an OpenAI account and found about 40 dollars of unexpected billing. The likely cause was a coding agent that read a project environment file containing a plaintext API key with no hard spending limit and a long expiry; the key was then used by an unknown party for about a month. The exact path could not be proven, but that file read was the only exposure found in shell history.\n\nThe author lists their own mistakes: agents running with broad access, plaintext secrets in many projects, unprotected SSH keys, curl-pipe-to-shell installs, unreviewed skills and packages, and vibe-coded projects in unfamiliar languages. The fixes: revoke exposed keys, set hard spending limits and model allow-lists, move all secrets into a password manager that injects them at runtime, restrict what agents can read, and sandbox the riskier agent with a logging network proxy.\n\nOn the supply-chain side, the author checked about 30,000 installed package versions against 144 known incidents, enabled release-age cooldowns in package managers, pinned tool servers, container images and CI actions, and added a secret scanner to commit hooks. The post is honest that the password manager remains a single point of failure and the setup is not full protection.",
+            "tags": [
+                "secrets",
+                "AI agents",
+                "supply-chain"
+            ],
+            "takeaways": [
+                "Plaintext secrets in project files are readable by every tool and agent you run, so assume anything on disk can leak.",
+                "Always set hard spending limits and allow-lists on API keys so a leak has a bounded cost.",
+                "Moving secrets to a password manager and injecting them at runtime removes them from disk and from agent reach.",
+                "Give coding agents deny rules or a sandbox, and log their network traffic through a proxy.",
+                "A short cooldown before installing newly published package versions avoids many fresh supply-chain compromises.",
+                "Pin dependencies, container images and CI actions to exact versions or hashes.",
+                "A pre-commit secret scanner catches mistakes before they leave your machine; scan old history too.",
+                "Admit the residual risk: a single password manager and sandbox escapes remain, so aim to reduce risk, not claim immunity."
+            ],
+            "terms": [
+                {
+                    "id": "T1552.003",
+                    "kind": "technique",
+                    "name": "Shell History",
+                    "text": "Adversaries may search the command history on compromised systems for insecurely stored credentials.",
+                    "url": "https://attack.mitre.org/techniques/T1552/003"
+                }
+            ],
+            "title": "I got hacked and now treat local security with more care",
+            "topic": "Security",
+            "url": "https://mrlokans.work/posts/towards-a-more-secure-local-environment/",
+            "why": "A practical, beginner-friendly hardening checklist built from a real incident involving plaintext secrets and coding agents."
+        },
+        {
+            "category": "OSINT",
+            "level": "Middle",
+            "popularity": "Hacker News · 245 points, 28 comments",
+            "practice": [
+                "Pick a public sanctions or entity-list announcement and map which companies in the chain were named and which were not.",
+                "Read a past Citizen Lab or Amnesty Security Lab spyware report and list the forensic indicators they describe, in prose.",
+                "Practice open-source research on court documents: find a public lawsuit involving a technology company and note what operational facts it reveals.",
+                "Build a timeline from the article's dates, aligning exploit updates with platform patch releases, to see how vendor patches drive supplier work.",
+                "Write a short paragraph on how you would assess a company's rebuttal against the evidence, separating what is confirmed from what is disputed."
+            ],
+            "questions": [
+                {
+                    "answer": "Kryptos Logic supplied many of the zero-day exploits that Intellexa's Predator spyware relied on, likely until at least 2024.",
+                    "question": "What is the central claim of the investigation?"
+                },
+                {
+                    "answer": "Unredacted court documents, internal company records, code analysis by Amnesty and Google, insider interviews and earlier forensic reports from Citizen Lab and Meta.",
+                    "question": "What kinds of evidence were combined?"
+                },
+                {
+                    "answer": "They shared a naming convention and had update histories tracking specific iOS and Android patch releases.",
+                    "question": "How did the exploit files support attribution?"
+                },
+                {
+                    "answer": "Regulation and sanctions focused on spyware vendors such as Intellexa and NSO, while exploit suppliers received little scrutiny.",
+                    "question": "What policy gap does the article point out?"
+                },
+                {
+                    "answer": "It confirmed a past business relationship and said it ended after the Treasury designation, but disputed the evidence and attribution of downstream use.",
+                    "question": "How did Kryptos Logic respond?"
+                }
+            ],
+            "source": "Lighthouse Reports with Amnesty International Security Lab, Mother Jones, Inside Story, Haaretz",
+            "summary": "The investigation, titled Hidden Exploits, links Kryptos Logic, a small California security firm founded in 2008, to the zero-day exploits that powered Intellexa's Predator spyware. Amnesty's Security Lab analysed code with Google and tied many iOS and Android exploits used by Intellexa since 2021 to the firm. Exploit files carried drug-slang names such as Smack and Crank, and were updated to survive new iOS and Android patches, with updates seen as late as mid-2023 and supply likely until at least 2024.\n\nThe team combined several evidence types: unredacted court documents from a 2020 Israeli shareholder lawsuit, internal Intellexa records, code analysis, interviews with insiders, and earlier forensic work by Citizen Lab and Meta. The timeline shows Intellexa approaching Kryptos Logic in early 2020 after Google patched three zero-days its spyware used, followed by a long-term revenue-sharing arrangement, then US sanctions on Intellexa figures in 2023 and 2024, and some sanctions lifted in late 2025.\n\nKryptos Logic confirmed a past relationship but disputed the attribution and said it stopped after sanctions. The article argues that policy has targeted spyware vendors while exploit suppliers escape scrutiny, and that restricting the exploit market is a major untapped lever.",
+            "tags": [
+                "spyware",
+                "attribution",
+                "investigation"
+            ],
+            "takeaways": [
+                "Spyware vendors often depend on separate exploit suppliers, so the supply chain, not just the final product, matters for attribution.",
+                "Naming conventions in exploit files, like drug-slang names, can link code to a supplier across incidents.",
+                "Exploits were maintained over time to survive new OS patches, which reveals an ongoing commercial support relationship.",
+                "Court filings, even old foreign lawsuits, can be rich open sources when recovered in unredacted form.",
+                "Strong attribution combines technical code analysis with documents, insider interviews and prior forensic reports.",
+                "Sanctions and entity listings targeted spyware vendors but not exploit suppliers, a gap the article highlights.",
+                "The accused company disputed the evidence; responsible reporting presents both claims.",
+                "Patching by platform vendors forces exploit suppliers to react, so patch events leave visible timelines."
+            ],
+            "terms": [
+            ],
+            "title": "US cybersecurity firm Kryptos Logic provided code which powered Predator spyware",
+            "topic": "Security",
+            "url": "https://www.lighthousereports.com/investigation/hidden-exploits/",
+            "why": "Shows how investigators combine code analysis, court records and insider interviews to attribute exploit supply chains behind commercial spyware."
+        }
+    ]
+}
