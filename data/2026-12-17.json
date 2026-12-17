@@ -1,0 +1,284 @@
+{
+    "date": "2026-12-17",
+    "generatedAt": "2026-12-17T09:07:01",
+    "items": [
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Hacker News · 308 points and Lobsters · 17 points (for the oss-sec announcement)",
+            "practice": [
+                "In a disposable virtual machine you own, check whether the TLS module is loaded, find what caused it to load, and apply the mitigation and verify it.",
+                "Read the fixing commit in the kernel source and write in your own words which invariant it now enforces.",
+                "Draw the record ring on paper and trace how the start, end and cursor positions change across copied and spliced data.",
+                "Read the kernel documentation for kTLS and the manual page for splice, then list which data is copied and which is only referenced.",
+                "Compare this bug with Dirty Pipe by reading both writeups and listing what the two page-cache writes have in common."
+            ],
+            "questions": [
+                {
+                    "answer": "Splice places the file's page-cache pages directly into the TLS record, and a misplaced write cursor later causes sent data to be copied into them.",
+                    "question": "Why can a user with only read access to a file end up changing its contents in memory?"
+                },
+                {
+                    "answer": "It moved the cursor to the first free slot and assumed the next send would add an entry there, but the adjacency shortcut extends the previous entry instead.",
+                    "question": "Why did the 2023 fix not close the problem?"
+                },
+                {
+                    "answer": "Other modules such as bonding can still pull it in as a dependency, so loading has to be redirected with an override.",
+                    "question": "Why is blacklisting the TLS module insufficient?"
+                },
+                {
+                    "answer": "No. It exists only in the page cache, so dropping caches or rebooting restores the on-disk content.",
+                    "question": "Does the corruption survive a reboot?"
+                }
+            ],
+            "source": "agus.red (Juan Agustin Niccolini)",
+            "summary": "CVE-2026-145930 is a flaw in kernel TLS (kTLS) that lets an unprivileged user overwrite the cached copy of a file they can only read, which leads to root. A TLS record is assembled as a ring of memory references. Sent data is copied into kernel-owned buffers, while spliced file data is referenced in place as page-cache pages.\n\nA cursor records where the next copy should write, and nothing checks that it points at writable memory. An optimization that extends the last entry when new memory is adjacent to it can leave the cursor on an empty slot. The copy then wraps around the ring into the first entry, which may be a page of a read-only file.\n\nThe author reports root on a broad set of current distributions, and container escape where the host already has the TLS module loaded. A 2023 fix for CVE-2024-0646 closed only the direct overwrite. The new fix sets the cursor explicitly right before it is used and reached the stable branches on December 14.",
+            "tags": [
+                "Linux kernel",
+                "page cache",
+                "container escape"
+            ],
+            "takeaways": [
+                "The page cache is shared by every process, so corrupting it changes what others execute even though the file on disk is untouched.",
+                "Zero-copy interfaces mix memory the caller may write with memory the caller may only read, and the code must keep them apart.",
+                "A bookkeeping value that decides where writes land is security critical and should be validated or set at the point of use.",
+                "Merging entries because their addresses are adjacent can break assumptions made elsewhere in the code.",
+                "Fixing the reported symptom can leave the underlying defect reachable by another route.",
+                "A container's sandbox does not protect it from a vulnerable module that the host has already loaded.",
+                "On hosts that cannot be patched yet, the module must be blocked from loading with a modprobe override, since a plain blacklist is not enough.",
+                "Blocking the module also disables kTLS and bonding, so hosts that depend on them need the patched kernel."
+            ],
+            "terms": [
+            ],
+            "title": "Dirty Wrap",
+            "topic": "Security",
+            "url": "https://agus.red/DirtyWrap",
+            "why": "A clear study of how an eight-year-old kernel bug survived an earlier fix because two code paths relied on an unchecked bookkeeping value."
+        },
+        {
+            "category": "Reverse",
+            "level": "Middle",
+            "popularity": "Hacker News · 412 points",
+            "practice": [
+                "Write a short design review of a small service that hands out object IDs, marking every place where ownership must be checked.",
+                "Solve access control and IDOR labs on PortSwigger Web Security Academy and compare the pattern with this bug.",
+                "On a Mac or test device you own, open a system framework in a disassembler and map which component performs a permission check and which only consumes the result.",
+                "Read Apple's documentation on audit tokens and XPC and summarize how a daemon can identify its caller reliably.",
+                "On your own device, review which apps hold camera permission and observe when the camera indicator appears."
+            ],
+            "questions": [
+                {
+                    "answer": "The daemon looked up a camera source only by its token and never verified that the sender's audit token matched the owner's.",
+                    "question": "What was the root cause of the bypass?"
+                },
+                {
+                    "answer": "The activation used the permission recorded for the source's owner, which was an app that had been allowed.",
+                    "question": "Why did the denied app's permission setting not matter?"
+                },
+                {
+                    "answer": "The lookup now takes the sender's audit token and returns a source only to its owner, so a foreign token behaves like a nonexistent one.",
+                    "question": "How was the bug fixed?"
+                }
+            ],
+            "source": "dbg.re (ordinal0)",
+            "summary": "The author showed that an app denied camera access could still receive live frames. Reading Apple's private CMCapture framework from the dyld shared cache, they traced how the camera daemon looks up camera sources and where it keeps permission state.\n\nThe daemon held one global list of sources and found a source by its token alone, without checking who was asking. Permission was taken from the source's owner rather than the requester. The tokens came from a shared counter, so an app could infer which ones another app's camera sources had received, and the in-app authorization check could be bypassed because it runs inside the attacker's own process.\n\nIn the fixed releases the lookup also requires the requester to own the source. The author reported the bug in August, received a 20,000 dollar bounty and published on December 15. During testing the camera indicator did not reliably show that frames were still being delivered.",
+            "tags": [
+                "iOS",
+                "authorization",
+                "IPC"
+            ],
+            "takeaways": [
+                "An identifier is not a capability: a service must check that the caller owns the object it names.",
+                "Permission should be evaluated against the requester, not against a value stored on the resource.",
+                "Sequential identifiers from a shared counter leak information about other clients' activity.",
+                "A check that runs inside the client process is a convenience, not a security boundary.",
+                "Shared daemons that keep global object lists are a natural place to look for confused deputy bugs.",
+                "Privacy indicators can disagree with what is actually happening and should not be the only evidence.",
+                "Testing the app's own token as a control showed that the cross-app token was what made the bypass work."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-188",
+                    "kind": "pattern",
+                    "name": "Reverse Engineering",
+                    "text": "An adversary discovers the structure, function, and composition of an object, resource, or system by using a variety of analysis techniques to effectively determine how the analyzed entity was constructed or operates. The goal of reverse engineering is often to duplicate the function, or a part of the function, of an object in order to duplicate or \"back engineer\" some aspect of its functioning.",
+                    "url": "https://capec.mitre.org/data/definitions/188.html"
+                },
+                {
+                    "id": "CWE-441",
+                    "kind": "weakness",
+                    "name": "Unintended Proxy or Intermediary",
+                    "text": "The product receives a request, message, or directive from an upstream component, but the product does not sufficiently preserve the original source of the request before forwarding the request to an external actor that is outside of the product's control sphere.",
+                    "url": "https://cwe.mitre.org/data/definitions/441.html"
+                }
+            ],
+            "title": "CVE-2026-86990: Camera Permission Bypass on iOS",
+            "topic": "Security",
+            "url": "https://dbg.re/posts/cve-2026-86990-cmcapture-camera-permission-bypass/",
+            "why": "A compact, readable example of a confused deputy found by reverse engineering a private Apple framework."
+        },
+        {
+            "category": "Crypto",
+            "level": "Junior",
+            "popularity": "Lobsters · 53 points",
+            "practice": [
+                "Run your crypto library's built-in benchmark on your own computer and compare the ranking with the article's.",
+                "Repeat one measurement several times with different block sizes and thread counts, and record how much the results vary.",
+                "Capture a TLS connection between your own browser and your own test server and compare handshake message sizes with and without a hybrid key exchange.",
+                "Read the introduction of the FIPS 203 standard and explain in a paragraph what a key encapsulation mechanism does."
+            ],
+            "questions": [
+                {
+                    "answer": "Larger public keys and ciphertexts, in the range of roughly 800 to 1,600 bytes compared with 32 bytes for an X25519 public key.",
+                    "question": "What is the main non-CPU cost of adopting ML-KEM according to the article?"
+                },
+                {
+                    "answer": "No. P-384 signed faster, but P-521 did more key exchange operations per second.",
+                    "question": "Was P-384 always faster than P-521?"
+                },
+                {
+                    "answer": "They time isolated primitives and omit authentication, some key generation, protocol overhead and the network.",
+                    "question": "Why should these numbers not be read as handshake latency?"
+                }
+            ],
+            "source": "xpil.eu (ignormatyk)",
+            "summary": "Responding to another article about modern CPUs, the author benchmarked a 2017 dual Xeon workstation with the stock OpenSSL speed tool, covering AES-GCM, elliptic curve signatures and key exchange, and the post-quantum ML-KEM.\n\nAES-128 stayed faster than AES-256, about 4.8 versus 3.7 GB per second on one core with large blocks, yet AES-256 across all threads reached roughly 56 GB per second. A larger curve was not always slower: P-521 and X448 both beat P-384 at key exchange, although P-384 signed faster than P-521.\n\nML-KEM operations cost on the order of a hundred or two microseconds of CPU time in total, comparable to or cheaper than several classical curves. The author concludes that the real costs of post-quantum migration are message size, implementation maturity and certification rather than CPU time.",
+            "tags": [
+                "performance",
+                "post-quantum",
+                "benchmarking"
+            ],
+            "takeaways": [
+                "Measure on your own hardware before rejecting a stronger algorithm as too slow.",
+                "Speed depends on curve design and implementation quality, not only on key size.",
+                "ML-KEM is computationally cheap; its larger public keys and ciphertexts are the bigger change.",
+                "A larger classical curve gives no protection against quantum attacks.",
+                "Results differ between operations, so signing, verification and key exchange must be measured separately.",
+                "Hyper-Threading helps much less for large AES-GCM blocks than for small ones.",
+                "Primitive benchmarks leave out authentication, protocol overhead and network effects, and post-quantum signatures were not measured here."
+            ],
+            "terms": [
+            ],
+            "title": "Even old CPUs are fast. Stop assuming cryptography is expensive",
+            "topic": "Security",
+            "url": "https://xpil.eu/even-old-cpus-are-fast-stop-assuming-cryptography-is-expensive/",
+            "why": "Real measurements a beginner can repeat that correct common assumptions about the cost of strong and post-quantum cryptography."
+        },
+        {
+            "category": "Pwn",
+            "level": "Middle",
+            "popularity": "Lobsters · 5 points",
+            "practice": [
+                "Check the version of a MariaDB instance in your own lab against the advisories and rehearse the upgrade with a backup and restore.",
+                "Review the accounts on your own test database and remove or restrict those that do not need to log in from the network.",
+                "Complete introductory stack overflow and format of memory leak challenges on a platform such as pwn.college.",
+                "Read the string function source file in an open source database and note where output length is calculated and where it is used.",
+                "Enable query and crash logging on a test server and learn what a crashing query leaves behind."
+            ],
+            "questions": [
+                {
+                    "answer": "It estimated the maximum byte width from metadata gathered at preparation, while a wider character set was used when the query actually ran.",
+                    "question": "Why did the padding function overflow its buffer?"
+                },
+                {
+                    "answer": "It leaked stack contents, revealing the canary and an address that exposes the randomized memory layout.",
+                    "question": "What did the second bug contribute?"
+                },
+                {
+                    "answer": "A valid database login; no grants on tables are required.",
+                    "question": "What access does an attacker need?"
+                }
+            ],
+            "source": "brosu.dev",
+            "summary": "While reading MariaDB source to prepare for a student defense competition, the author found two bugs that together give remote code execution to any user who can log in, with no table privileges needed.\n\nOne string padding function sized its output buffer from the character set known when the statement was prepared. Switching to a wider character set at evaluation time made it write past the buffer. A histogram decoding function returned a pointer into its own stack frame, which exposed nearby memory, including the stack canary and a return address.\n\nThe leak removes the protection of the canary and address randomization, so the overflow can redirect execution. The advisories, rated 9.9 and 4.3, were published on December 16 after responsible disclosure, and the author describes the security team as responsive. Operators should upgrade to a release the advisories list as fixed.",
+            "tags": [
+                "MariaDB",
+                "memory corruption",
+                "info leak"
+            ],
+            "takeaways": [
+                "Buffer sizes must be computed from the same properties that are in force when the data is written.",
+                "A gap between prepare time and execution time is a fertile place for bugs.",
+                "Returning a pointer to a local buffer can turn into a serious information leak.",
+                "A low-severity leak can be what makes a memory corruption bug exploitable.",
+                "Stack canaries and address randomization lose their value once an attacker can read the stack.",
+                "Post-authentication bugs matter when many accounts or applications can reach the database.",
+                "Very old code in mature projects still rewards careful reading."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-119",
+                    "kind": "weakness",
+                    "name": "Buffer Overflow",
+                    "text": "The product performs operations on a memory buffer, but it reads from or writes to a memory location outside the buffer's intended boundary.",
+                    "url": "https://cwe.mitre.org/data/definitions/119.html"
+                },
+                {
+                    "id": "CWE-200",
+                    "kind": "weakness",
+                    "name": "Information Disclosure",
+                    "text": "The product exposes sensitive information to an actor that is not explicitly authorized to have access to that information.",
+                    "url": "https://cwe.mitre.org/data/definitions/200.html"
+                },
+                {
+                    "id": "CWE-787",
+                    "kind": "weakness",
+                    "name": "Out-of-bounds Write",
+                    "text": "The product writes data past the end, or before the beginning, of the intended buffer.",
+                    "url": "https://cwe.mitre.org/data/definitions/787.html"
+                }
+            ],
+            "title": "MariaDB Post-Auth RCE",
+            "topic": "Security",
+            "url": "https://brosu.dev/posts/mariadb-postauth-rce/",
+            "why": "It shows an information leak and a buffer overflow combining to defeat standard memory protections in a widely used database."
+        },
+        {
+            "category": "Web",
+            "level": "Middle",
+            "popularity": "No point count seen · PortSwigger Research, published December 8",
+            "practice": [
+                "Work through the CORS labs on PortSwigger Web Security Academy, including the one about trusted insecure protocols.",
+                "Audit the CORS configuration of an application you run and list every allowed origin, noting any that use plain HTTP.",
+                "Enable strict transport security on your own test site and observe in browser developer tools how navigations change.",
+                "Read the Chromium source for HTTPS upgrades and identify where each of the two decisions is made.",
+                "Write a review checklist for spotting check-then-use gaps in asynchronous code."
+            ],
+            "questions": [
+                {
+                    "answer": "One check asked about the tab's shared pending entry, while the other asked about the navigation actually being processed.",
+                    "question": "What mismatch enabled the bypass?"
+                },
+                {
+                    "answer": "The upgrade was skipped altogether, so there was no failed HTTPS attempt or fallback to warn about.",
+                    "question": "Why was no warning shown?"
+                },
+                {
+                    "answer": "An attacker who can run script or tamper with responses on that origin can make credentialed requests to the trusting HTTPS site.",
+                    "question": "Why does trusting an HTTP origin in CORS matter here?"
+                }
+            ],
+            "source": "portswigger.net (Gareth Heyes)",
+            "summary": "Chrome now upgrades plain HTTP navigations to HTTPS by default and warns before falling back. This broke the intended solution of a PortSwigger lab that relied on loading an HTTP-only subdomain, so the author looked for a way around the upgrade.\n\nTwo components decide whether a navigation is a back or forward move, which is exempt from upgrading. One looks at the tab's pending history entry, shared by all frames, and the other looks at the current navigation. A history navigation started in a frame can therefore make an unrelated top-level navigation skip the upgrade without any warning, provided an earlier attempt to that address had already been blocked once.\n\nThe race window was wide, and the author reports success on the first attempt and solved the lab. The suggested fix is to check the navigation's own transition type.",
+            "tags": [
+                "browser security",
+                "race condition",
+                "HTTPS"
+            ],
+            "takeaways": [
+                "Two checks that look equivalent may read different state, and the gap between them is where the bug lives.",
+                "State shared by all frames in a tab can be influenced by content that should not affect other navigations.",
+                "An asynchronous lookup between a decision and its use widens a race window.",
+                "Exceptions for special cases such as history navigation deserve the same scrutiny as the main rule.",
+                "Default-on HTTPS upgrading reduces downgrade risk but is not a guarantee.",
+                "Trusting an insecure origin in a cross-origin policy remains dangerous, because it lets an HTTP weakness reach HTTPS data."
+            ],
+            "terms": [
+            ],
+            "title": "Racing past HTTPS-First",
+            "topic": "Security",
+            "url": "https://portswigger.net/research/racing-past-https-first",
+            "why": "A neat demonstration that two security checks answering slightly different questions can create an exploitable race in a browser."
+        }
+    ]
+}
