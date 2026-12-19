@@ -1,0 +1,317 @@
+{
+    "date": "2026-12-19",
+    "generatedAt": "2026-12-19T14:17:27",
+    "items": [
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "lobste.rs · 1 point (Project Zero blog, fresh post)",
+            "practice": [
+                "Read your NIC driver or kernel documentation on RSS and write down which header fields feed the hash for TCP, UDP and fragments.",
+                "On your own lab machine with a multi-queue NIC, observe per-queue packet counters while sending normal and fragmented traffic that you generate yourself.",
+                "Read the Microsoft RSS hashing guidance the post quotes and compare its fragment rules with Linux behaviour.",
+                "Study how KASAN reports a use-after-free and practise reading a sample report from a public bug.",
+                "Review a past kernel race CVE and list which assumptions about packet ordering or single-core handling it relied on.",
+                "Draw a timeline of SYN, duplicate SYN, ACK and RST handling on two cores and mark where a lifetime ends before the second core is done."
+            ],
+            "questions": [
+                {
+                    "answer": "Most fragments lack the TCP/UDP header, so the NIC cannot hash on ports and uses only IP addresses, giving a different hash than the 4-tuple used for unfragmented packets.",
+                    "question": "Why do fragmented packets end up on a different RSS queue than the rest of the connection?"
+                },
+                {
+                    "answer": "Two CPU cores handle packets of the same TCP connection simultaneously, for example one handling a duplicate SYN while another handles later packets.",
+                    "question": "What concurrency condition does the technique create?"
+                },
+                {
+                    "answer": "A slab use-after-free read in the IP options building code, in interrupt context, reported by KASAN.",
+                    "question": "Which memory-safety symptom did the test show?"
+                },
+                {
+                    "answer": "The freed object was released when the sshd child process exited, so the child's lifecycle had to complete within the race window.",
+                    "question": "Why did the sshd process model matter?"
+                },
+                {
+                    "answer": "Network-stack concurrency bugs should not be dismissed as needing a special feature like MPTCP; fragmentation and RSS can provide the concurrency.",
+                    "question": "What is the broader lesson for severity assessment?"
+                }
+            ],
+            "source": "Project Zero (Jann Horn) — projectzero.google",
+            "summary": "Jann Horn shows a new way to trigger a Linux kernel TCP race tracked as CVE-2026-98432. Earlier public discussion centred on Multipath TCP. This post shows that Receive-Side Scaling (RSS) combined with IPv4 fragmentation can reach the same race. The aim is to help the issue be fully remediated. The post does not judge how practical real-world exploitation is.\n\nRSS spreads incoming packets over hardware receive queues, each tied to one CPU core. It normally hashes the 4-tuple, so one connection stays on one queue. Fragments are the exception. Most fragments carry no TCP or UDP header, so the NIC hashes on IP addresses only, and that includes the first fragment. An attacker can therefore mix fragmented and unfragmented packets of one connection and make two cores process that connection at the same time. The author confirmed that ordinary SYNs spread across queues while fragmented ones all landed on one queue.\n\nTo test it, Horn added an artificial delay inside the kernel's IP options building function on a debug kernel with KASAN. A client sent a SYN, then a fragmented duplicate SYN, then an ACK and an RST. When the packets hit different queues, KASAN reported a slab use-after-free read in interrupt context. The freed object was allocated during SYN handling and freed when the sshd child exited, so the fork model had to finish inside the race window. The conclusion is that network-stack concurrency bugs must be rated with this attacker-controlled cross-core scheduling in mind.",
+            "tags": [
+                "linux-kernel",
+                "race-condition",
+                "networking"
+            ],
+            "takeaways": [
+                "RSS normally keeps one connection on one CPU queue by hashing the 4-tuple.",
+                "Fragmented IP packets are hashed on IP addresses only, so they can land on a different queue than the same connection's normal packets.",
+                "An attacker can use this to make two cores process one TCP flow at the same time.",
+                "This turns a bug that looked tied to Multipath TCP into one reachable from plain IPv4.",
+                "Severity assessment of kernel races should assume the attacker can influence which core handles which packet.",
+                "The demo used an artificial delay and KASAN to make the race window visible; it is not a claim of easy exploitation.",
+                "The freed object's lifetime depended on the server's process model, so the environment matters a lot.",
+                "A follow-up post on timing attacks around network-stack concurrency is promised."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-416",
+                    "kind": "weakness",
+                    "name": "Use After Free",
+                    "text": "The product reuses or references memory after it has been freed. At some point afterward, the memory may be allocated again and saved in another pointer, while the original pointer references a location somewhere within the new allocation. Any operations using the original pointer are no longer valid because the memory \"belongs\" to the code that operates on the new pointer.",
+                    "url": "https://cwe.mitre.org/data/definitions/416.html"
+                },
+                {
+                    "id": "T1590.005",
+                    "kind": "technique",
+                    "name": "IP Addresses",
+                    "text": "Adversaries may gather the victim's IP addresses that can be used during targeting. Public IP addresses may be allocated to organizations by block, or a range of sequential addresses. Information about assigned IP addresses may include a variety of details, such as which IP addresses are in use.",
+                    "url": "https://attack.mitre.org/techniques/T1590/005"
+                }
+            ],
+            "title": "Concurrency in the Linux IP stack using RSS and IP fragmentation",
+            "topic": "Security",
+            "url": "https://projectzero.google/2026/12/linux-ip-concurrency.html",
+            "why": "A rare Project Zero deep dive showing how a hardware feature quietly breaks a common assumption about single-core packet handling."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "Hacker News · 292 points",
+            "practice": [
+                "In your own test GitHub organisation, review which workflows can access which secrets and list the smallest scope each really needs.",
+                "Read your repository's audit log and note which events would reveal a new workflow file pushed to a throwaway branch and deleted.",
+                "Write a short policy for where signing keys should live and how a rotation would be announced to downstream users.",
+                "Compare GitHub's documentation on secret scoping, environments and required reviewers, and map each control to this incident.",
+                "Run a tabletop exercise on paper: a CI token of one engineer is stolen, list the first five containment steps.",
+                "Check how a package manager you use verifies repository keys and what an error looks like after a key change."
+            ],
+            "questions": [
+                {
+                    "answer": "By reading credentials stored in a third-party test-results service, then using stolen GitHub tokens of two engineers.",
+                    "question": "How did the attacker first gain access?"
+                },
+                {
+                    "answer": "They serialized all secrets available to the job into the log, exposing everything in scope at once.",
+                    "question": "What made the payload workflows especially damaging?"
+                },
+                {
+                    "answer": "The build environment holding the key was exposed to the attack, so compromise could not be ruled out.",
+                    "question": "Why did Redis rotate the signing key even without confirmed copying?"
+                },
+                {
+                    "answer": "New APT and RPM keys were generated in AWS KMS so private material no longer sits in a CI runner.",
+                    "question": "What did Redis change about key storage?"
+                },
+                {
+                    "answer": "Its actions look like normal authorised pushes and no secret appears in a commit for scanners to flag.",
+                    "question": "Why is a hijacked account harder to detect than a leaked key?"
+                }
+            ],
+            "source": "knoxcall.com blog",
+            "summary": "Redis confirmed on December 16, 2026 that stolen GitHub credentials let an attacker push secret-dumping CI workflows into its repositories. On December 13 the attacker reached a third-party test-results service and read stored credentials. On December 14 they used tokens of two engineers to push 27 commits to at least nine public repositories, one harmless probe and then 26 payloads, deleting branches after each push.\n\nThe workflows serialized every secret available to a job and printed it to the log, a broad dump rather than a targeted grab. Reported exposure included cloud credentials, GitHub App private keys, AI API tokens, a crates.io publishing token and the build environment that held the APT repository signing key. Redis disabled Actions across 208 repositories, rotated the signing key and moved new APT and RPM keys into AWS KMS. Pipelines pinned to the old key began failing with missing public key errors. Redis reports no tampered packages, based on log review rather than cryptographic proof, and 26 entry-level customer databases had about 8.4MB of backup data copied.\n\nThe author draws lessons: hijacked human accounts with legitimate CI access are harder to detect than leaked keys, build environments should not hold signing keys, and branch-triggered workflows should not get broad secret scope. Note the page is published by a vendor, who says its own product would not have prevented this failure, and the facts come from Redis's disclosure and researcher reports.",
+            "tags": [
+                "supply-chain",
+                "github-actions",
+                "incident-response"
+            ],
+            "takeaways": [
+                "The chain started at a third-party service that stored CI-related credentials, not at Redis itself.",
+                "Stolen engineer tokens gave legitimate push rights, so there was no leaked secret in a diff for scanners to catch.",
+                "A first harmless probe commit preceded the payloads, a pattern worth hunting for in audit logs.",
+                "Deleting branches after each run hid the workflows from casual review, but Actions logs and audit events remain.",
+                "Dumping all secrets in a job is indiscriminate, so the full exposure list grows during investigation.",
+                "Signing keys belong in a KMS or HSM, not in a runner reachable by ordinary engineer credentials.",
+                "Key rotation breaks downstream pinned pipelines, so publish new fingerprints and plan the migration.",
+                "Absence of tampering based on logs is weaker evidence than cryptographic verification."
+            ],
+            "terms": [
+                {
+                    "id": "T1552.004",
+                    "kind": "technique",
+                    "name": "Private Keys",
+                    "text": "Adversaries may search for private key certificate files on compromised systems for insecurely stored credentials. Private cryptographic keys and certificates are used for authentication, encryption/decryption, and digital signatures. Common key and certificate file extensions include: .key, .pgp, .gpg, .ppk, .p12, .pem, .pfx, .cer, .p7b, .asc.",
+                    "url": "https://attack.mitre.org/techniques/T1552/004"
+                }
+            ],
+            "title": "Redis confirms GitHub breach: Hijacked accounts hit signing key",
+            "topic": "Security",
+            "url": "https://knoxcall.com/blog/article/redis-github-breach-package-signing-key",
+            "why": "A compact, dated incident timeline that makes CI secret scoping and signing-key hygiene concrete."
+        },
+        {
+            "category": "Web",
+            "level": "Junior",
+            "popularity": "Hacker News · 299 points",
+            "practice": [
+                "Visit your own website or a test site you control, click reject, and note in the browser's network panel which third-party requests still appear.",
+                "Read the CSP, HSTS and framing header documentation on MDN and decide what a sensible policy would be for a small site you own.",
+                "Check which jQuery or other library versions your own projects use and compare with public vulnerability advisories.",
+                "Set up SPF and DMARC records on a domain you own in a test setup and read the reports.",
+                "Read the report's methodology and list what you would change to reduce bias.",
+                "Compare a banner implementation that blocks tags until consent with one that only hides the banner, using a local demo page you build."
+            ],
+            "questions": [
+                {
+                    "answer": "A well-known tracking or advertising service, such as Google Analytics or Meta Pixel, loading on the page.",
+                    "question": "What counted as a site tracking the visitor?"
+                },
+                {
+                    "answer": "Lesser-known trackers are reported separately and not in the main figures, so real tracking is likely higher.",
+                    "question": "Why are the headline numbers a lower bound?"
+                },
+                {
+                    "answer": "41.9%.",
+                    "question": "What share of sites with a working reject click still loaded trackers?"
+                },
+                {
+                    "answer": "A strong Content Security Policy, HSTS and anti-framing protection; only 2.4% had all three.",
+                    "question": "Which security headers did few sites combine?"
+                },
+                {
+                    "answer": "Only EU vantage point, and domain endings are a rough proxy for where a site is based; lesser-known trackers were excluded.",
+                    "question": "Name two limitations of the study."
+                }
+            ],
+            "source": "opendingo.com research",
+            "summary": "OpenDingo visited 40,215 websites from the EU in November and December 2026, taken from a public most-visited ranking and from smaller sites shared in tech news discussions. Of the 13,235 sites with a cookie banner, 9,260 had a confirmed working Reject all click, and only these count in the after-click figures. A site counted as tracking only when a well-known service such as Google Analytics or Meta Pixel loaded, so the results are a lower bound.\n\nOn 41.9% of sites with a confirmed click, well-known trackers kept loading after rejection, and 49.5% of all sites loaded trackers before any choice. Some tools reloaded very often once they had loaded behind the banner, including HubSpot, Microsoft Clarity and LinkedIn Insight. EU country-code sites performed best, and .uk sites worst, although that group is small.\n\nThe report also checked basic hygiene: 28.5% used a JavaScript library with a known flaw, 97% lacked a strong Content Security Policy, 56.8% could be framed by other sites and only 2.4% had a strong CSP, HSTS and anti-framing together. The author lists limits: EU-only vantage point, undercounting of lesser-known trackers, rough use of domain endings, and a revised methodology where the rejection figure changed from 33% to 43% as the sample grew.",
+            "tags": [
+                "privacy",
+                "cookie-consent",
+                "web-measurement"
+            ],
+            "takeaways": [
+                "A working Reject all button does not guarantee tags stop loading; the tag setup must honour the choice.",
+                "Many trackers load before the visitor decides anything.",
+                "Session recording, chat and marketing tools are often missed in consent tests.",
+                "Counting only well-known trackers makes every figure a lower bound.",
+                "Sample selection matters: sites shared in tech discussions behaved differently from a general ranking.",
+                "Outdated jQuery before 3.5 is a common, easy-to-fix known flaw.",
+                "Almost no sites combine strong CSP, HSTS and anti-framing headers.",
+                "The report was revised mid-study, a reminder to read methodology and changelogs of measurement studies."
+            ],
+            "terms": [
+            ],
+            "title": "\"Reject all\" didn't stop tracking on popular websites where the click worked",
+            "topic": "Security",
+            "url": "https://opendingo.com/research/2026-11-popular-websites",
+            "why": "A large measurement study that a beginner can verify on their own site in minutes."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "lobste.rs · 209 points",
+            "practice": [
+                "Read the current Certificate Transparency documentation and describe in your own words how a log proves inclusion.",
+                "Write a short note on why Merkle trees give compact inclusion proofs.",
+                "Compare the sizes of classical and post-quantum signature schemes from public NIST parameter tables.",
+                "Read the ACME protocol specification and mark the steps where a new certificate type would need changes.",
+                "In a test browser profile you control, learn how to inspect a site's certificate chain and note its size.",
+                "List which components of a CA (HSM, log, ACME server) an attacker would target and what each mitigation in the post covers."
+            ],
+            "questions": [
+                {
+                    "answer": "They make post-quantum authentication practical by cutting the large size of certificate chains with post-quantum signatures.",
+                    "question": "What problem do Merkle Tree Certificates address?"
+                },
+                {
+                    "answer": "About 13.3 kB for a traditional ML-DSA-44 chain with CT versus as little as 2,300 bytes for an MTC.",
+                    "question": "How big is the saving the post cites?"
+                },
+                {
+                    "answer": "They rely on transparency logs, and planned log-aware signing prevents a compromised CA from hiding certificates.",
+                    "question": "How do MTCs reduce trust in a single CA?"
+                },
+                {
+                    "answer": "Through ACME, without a separate signup, once the service becomes available.",
+                    "question": "How will site operators obtain certificates?"
+                },
+                {
+                    "answer": "Experimental: test certificates in Chrome Canary's testing root store, no general availability dates.",
+                    "question": "What is the current maturity?"
+                }
+            ],
+            "source": "blog.magnolia-ca.eu (Geomys)",
+            "summary": "Geomys, the company that maintains Go's cryptography standard library, announced Magnolia, a free public certification authority operated from Europe on its own hardware. It will issue Merkle Tree Certificates (MTCs) through ACME with no separate sign-up and aims to become a built-in option in common ACME clients.\n\nMTCs are a new kind of certificate designed to make post-quantum authentication practical, since post-quantum keys and signatures are much larger than classical ones. The post compares a traditional ML-DSA-44 chain with Certificate Transparency at about 13.3 kB with an MTC as small as 2,300 bytes. MTCs use transparency log technology to reduce the trust placed in any single CA.\n\nPlanned design choices include keys in Crypto4A HSMs with FIPS 140-3 Level 3 validation, post-quantum attestation of key generation, and stateful log-aware signing so a compromised CA cannot hide certificates from the log. This is an early announcement: developers can try test certificates in Chrome Canary's testing root store, but there are no general availability dates and detailed designs are still to come. Expect an overview, not a full technical specification.",
+            "tags": [
+                "post-quantum",
+                "pki",
+                "certificate-transparency"
+            ],
+            "takeaways": [
+                "Post-quantum signatures are large, which makes classic certificate chains heavy.",
+                "Merkle Tree Certificates shrink authentication data by relying on transparency logs.",
+                "The size comparison is about 13.3 kB versus roughly 2,300 bytes in the author's example.",
+                "Log-aware signing aims to stop a compromised CA from concealing certificates.",
+                "Key generation attestation gives cryptographic evidence that HSM keys were created properly.",
+                "ACME integration is the route to easy adoption for site operators.",
+                "The project is early: test roots only and no committed availability dates.",
+                "The post is an announcement and design overview, not a protocol specification."
+            ],
+            "terms": [
+            ],
+            "title": "Magnolia, a free post-quantum CA operated in Europe",
+            "topic": "Security",
+            "url": "https://blog.magnolia-ca.eu/hello/",
+            "why": "Explains why the web PKI must change for post-quantum signatures, from the team behind Go's crypto library."
+        },
+        {
+            "category": "Other",
+            "level": "Middle",
+            "popularity": "Hacker News · 487 points",
+            "practice": [
+                "Pick a small grammar from a spec you can read and list every keyword that is also a legal identifier in some context.",
+                "Write down, in prose, minimal paired inputs that differ by one token and should both parse, then reason about how a parser might treat them.",
+                "Read how one real parser (for example Dart's or SQLite's) handles contextual keywords in its documentation.",
+                "Study what a theorem prover specification of a parser typically states, and list what it leaves out.",
+                "Read the Rattle repository README and write what its verification claim covers.",
+                "Take a language you know and find one place where the grammar needs more than one token of lookahead."
+            ],
+            "questions": [
+                {
+                    "answer": "That the parser agrees with the executable grammar specification, not that the grammar captures the designers' intent.",
+                    "question": "What does verifying the parser actually establish?"
+                },
+                {
+                    "answer": "They arise from how the grammar handles ambiguous or overlapping tokens such as contextual keywords.",
+                    "question": "What is common to all three bugs?"
+                },
+                {
+                    "answer": "A hint before a string, char or byte literal makes the file rejected, while the same hint before a number is accepted.",
+                    "question": "How does the first bug show up?"
+                },
+                {
+                    "answer": "Look ahead for a following angle bracket to tell a bound from a target clause.",
+                    "question": "What fix is suggested for the keyword used in two roles?"
+                },
+                {
+                    "answer": "He says the rejections look accidental and not intended by the language's design.",
+                    "question": "Why does the author call rejections bugs although the spec allows them?"
+                }
+            ],
+            "source": "modulovalue.com (Modestas Valauskas)",
+            "summary": "Anthropic released Rattle, a Rust-like language whose parser is formally verified, as a research preview alongside the AnTT proof assistant. The author found three syntax bugs and argues that verification only shows the parser matches its specification, not that the specification matches intent.\n\nThe first bug: hints (attribute-like annotations) are allowed before match arms, parameters and statements and then discarded, but if the next token after a hint is a string, char or byte literal the file is rejected, while a number is accepted. The second: words that start contract clauses are ordinary names elsewhere, yet after a list of bounds the parser stops at one of them followed by a brace even where no clause can appear, so a trait whose last bound has such a name fails while an extra bound makes it pass. The third: the keyword that starts both a higher-ranked bound and a per-target contract clause is always read as a bound after bounds, so a target clause after certain return types fails. The author says looking one token ahead would have avoided it.\n\nThe root cause in each case is overlapping or ambiguous tokens in the grammar specification, not a proof error. The author concedes the rejected programs are by definition not Rattle but calls the rejections accidental, hence bugs, and notes similar issues in other parsers. The post is opinionated and ends with a consulting offer.",
+            "tags": [
+                "formal-verification",
+                "parsing",
+                "language-design"
+            ],
+            "takeaways": [
+                "A formal proof ties an implementation to a specification, not to what the designers intended.",
+                "All three bugs come from ambiguous or overlapping tokens in the grammar.",
+                "Contextual keywords that are also ordinary names are a classic parser pitfall.",
+                "Minimal control programs that differ by one token are an effective way to localise parser bugs.",
+                "Lookahead of one extra token often resolves keyword ambiguity.",
+                "Rejecting valid-looking input is a correctness bug even when the spec technically allows it.",
+                "Read verification claims for their scope: what is proven, against what.",
+                "Treat the author's framing with care; the post ends with a consulting offer and the debate on HN was active."
+            ],
+            "terms": [
+            ],
+            "title": "Three bugs in Anthropic's verified Rattle parser",
+            "topic": "Other",
+            "url": "https://modulovalue.com/blog/bugs-in-a-verified-parser/",
+            "why": "A sharp lesson in the limits of formal verification, backed by concrete minimal failing cases."
+        }
+    ]
+}
