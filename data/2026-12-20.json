@@ -1,0 +1,319 @@
+{
+    "date": "2026-12-20",
+    "generatedAt": "2026-12-20T10:00:54",
+    "items": [
+        {
+            "category": "Other",
+            "level": "Middle",
+            "popularity": "Hacker News · 75 points, 31 comments (front page, 2026-12-19)",
+            "practice": [
+                "In a throwaway messaging setup you own, create two test accounts and write down what you would expect to remain after deleting a conversation, then compare with an inspection of the local data store.",
+                "Read the documentation of the messaging client you use and list which data classes (messages, contacts, metadata, backups) each delete option claims to remove.",
+                "Draft a short test plan with a control case, like the second contact here, for any claim that an app fails to delete data.",
+                "Practice reading an SQLite database schema from an app you control and classify tables as content, identity or metadata.",
+                "Write a threat model for a person crossing a border with a laptop, listing which residual records matter even without message content."
+            ],
+            "questions": [
+                {
+                    "answer": "Profile names, a local nickname, a stable account identifier, cryptographic records, some timestamps and session records, even though no message rows remained.",
+                    "question": "What did the team find still present after deleting a one-to-one chat?"
+                },
+                {
+                    "answer": "To rule out shared group membership as the reason the contact data was kept.",
+                    "question": "Why did they run a second test with a different contact?"
+                },
+                {
+                    "answer": "The deleted contact's identifying information came back, suggesting it is held in synced storage.",
+                    "question": "What happened when Desktop was relinked to the same account?"
+                },
+                {
+                    "answer": "Deleting all Signal Desktop application data, which also removes local messages and requires relinking.",
+                    "question": "What is the only mitigation the authors verified?"
+                },
+                {
+                    "answer": "Only macOS Desktop was tested; WAL, free pages and full-text tables were not inspected; persistence duration and phone-side storage are unknown.",
+                    "question": "What limits does the write-up admit?"
+                }
+            ],
+            "source": "resident.ngo (RESIDENT.NGO Threat Lab)",
+            "summary": "Researchers at RESIDENT.NGO noticed that a backup of their own Signal Desktop database still held dozens of sensitive contacts they believed they had deleted long ago. To check whether this was a quirk of an old profile, they built a clean setup: a new account, a phone and a Mac that had never run Signal, and two test contacts, one of whom shared a group with the test account. They deleted each one-to-one chat on separate dates and then inspected the local database with a backup-analysis tool and their own audit script.\n\nBoth chats vanished from the interface and no message rows remained, but identifying data stayed: profile names, a locally assigned nickname, a stable account identifier and cryptographic records. Timestamps tied to identity-key storage and profile fetches remained and could help rebuild a timeline. Session records and sync-related fields also stayed, and relinking Desktop to the same account brought the deleted contact back. The second test with a contact outside the shared group ruled out group membership as the cause.\n\nThe authors reported this privately to Signal and got no reply by publication, so they went public rather than wait for the usual disclosure window, citing risk to people facing border searches or device seizure. They are careful about limits: only macOS Desktop was tested, WAL files, free pages and search tables were not examined, and persistence time and phone-side storage are unknown. The only verified mitigation is deleting all Desktop application data, which also removes local messages.",
+            "tags": [
+                "privacy",
+                "forensics",
+                "signal"
+            ],
+            "takeaways": [
+                "Deleting a conversation in the UI removes message rows but not necessarily the contact record behind them.",
+                "A contact entry with a name and stable identifier can prove an association even when no message content survives.",
+                "Residual timestamps can help an examiner build a timeline without revealing when messages were sent.",
+                "Reproducing a finding on a clean setup with a second control contact is what turns an anecdote into a credible report.",
+                "The write-up openly lists what was not tested, which makes its claims easier to trust.",
+                "Relinking a desktop client can restore data that looked deleted, because synced storage is the source of truth.",
+                "Backups, snapshots and freed disk pages can outlive any in-app deletion step.",
+                "For at-risk users the practical fix is wiping the whole application profile, not deleting individual chats."
+            ],
+            "terms": [
+            ],
+            "title": "Signals of contact: what Signal Desktop keeps after you delete a chat",
+            "topic": "Other",
+            "url": "https://resident.ngo/lab/writeups/signals-of-contact-what-signal-desktop-keeps-after-you-delete-a-chat/",
+            "why": "A tidy, well-controlled reproduction showing that deleting a chat is not the same as deleting the contact, with honest limits stated."
+        },
+        {
+            "category": "Reverse",
+            "level": "Junior",
+            "popularity": "Hacker News · 38 points, 4 comments",
+            "practice": [
+                "Take a cheap IR remote you own and use a phone camera to confirm it emits light, then find the public description of the NEC timing scheme and explain it in your own words.",
+                "Download the firmware update of a device you own and list which components talk to peripherals, without running anything.",
+                "Sketch the data model of a remote: waveform records, button map and active profile, and how one points to another.",
+                "Choose a small device you own and plan a safe backup-then-write-then-verify procedure for its settings.",
+                "Write up the debugging steps of a hardware problem you solved and note which assumptions turned out wrong."
+            ],
+            "questions": [
+                {
+                    "answer": "Sony's own apps already contained a supported way to configure the remote over Bluetooth, which was much simpler.",
+                    "question": "Why did the author avoid modifying the remote's firmware?"
+                },
+                {
+                    "answer": "By flashing temporary keymaps where each ID emitted a different colour, then pressing buttons in a fixed order and observing the lamp.",
+                    "question": "How were the real button IDs discovered?"
+                },
+                {
+                    "answer": "By running the original codec under emulation and iterating until their own code produced identical bytes for a reference signal.",
+                    "question": "How did the author verify the reconstructed IR encoding?"
+                },
+                {
+                    "answer": "A standard 38 kHz NEC infrared protocol.",
+                    "question": "What protocol did the lamp use?"
+                },
+                {
+                    "answer": "It backs up the existing configuration and reads the written data back to verify it.",
+                    "question": "What safety habits does the tool follow when writing to the remote?"
+                }
+            ],
+            "source": "orazioscicolone.it (Orazio Scicolone)",
+            "summary": "The author salvaged a Sony remote that speaks both infrared and Bluetooth and wanted it to control an LG TV and an old RGB lamp without a laptop attached. Instead of rewriting firmware, they looked at how Sony's own software configures the remote. They took the firmware update package of a Sony TV, pulled out two Android apps and traced how the TV sends configuration to the remote over Bluetooth. That showed how to read and write the remote's data and how to switch its active keymap.\n\nThe IR signal format came from analysing a native library and running the original codec under emulation until their own encoder produced bytes identical to a reference signal. The remote stores IR waveforms separately from the button map, and the lamp used a standard 38 kHz NEC protocol. Internal button IDs did not match the printed labels, so the author flashed temporary maps that made each ID emit a distinct colour and pressed buttons in order to learn the real IDs.\n\nThe result was a working layout: number keys set colours, zero turns the lamp off, power turns it on and volume keys adjust brightness. Two bugs were mundane: swapped volume keys, and a lamp that turned out to have no IR receiver on the side being aimed at. The tool backs up the old configuration, writes the new one and reads it back to verify. Scripts and profiles are published under the MIT licence.",
+            "tags": [
+                "hardware",
+                "infrared",
+                "bluetooth"
+            ],
+            "takeaways": [
+                "Look for the vendor's own configuration path before attempting firmware modification; it is often far simpler.",
+                "Firmware update packages are a rich source of the apps and libraries that talk to a device.",
+                "Matching your own encoder's output against a known reference signal is a solid way to validate a reverse-engineered format.",
+                "Use the hardware as a debugger: temporary maps that emit distinguishable outputs reveal the real button IDs.",
+                "Separating data (signals, keymaps) from logic made the device easy to adapt.",
+                "Back up the existing configuration before writing and read it back after writing.",
+                "Check the physical setup first; aiming at the wrong side of the lamp looked exactly like a software bug.",
+                "When a device seems bricked, check the batteries before suspecting the configuration."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-188",
+                    "kind": "pattern",
+                    "name": "Reverse Engineering",
+                    "text": "An adversary discovers the structure, function, and composition of an object, resource, or system by using a variety of analysis techniques to effectively determine how the analyzed entity was constructed or operates. The goal of reverse engineering is often to duplicate the function, or a part of the function, of an object in order to duplicate or \"back engineer\" some aspect of its functioning.",
+                    "url": "https://capec.mitre.org/data/definitions/188.html"
+                }
+            ],
+            "title": "I Reverse-Engineered My TV Remote Just to Change the Color of an RGB Lamp",
+            "topic": "Security",
+            "url": "https://orazioscicolone.it/posts/2026-12-14-sony-remote-refit/",
+            "why": "A friendly, end-to-end reverse-engineering story a beginner can follow, with clever tricks like using colours as a debugger."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Lobsters · 18 points (tag: security)",
+            "practice": [
+                "Read the specification text for SCRAM and its channel-binding variant and write a one-page explanation of what data is mixed into the proof.",
+                "On a test XMPP server you run yourself, check the logs to see whether channel binding is offered and what the reasons are when it is not.",
+                "Draw two diagrams of a TLS-terminating middlebox: one without binding and one with it, marking where each proof is computed.",
+                "Review the CAA records of a domain you own and note whether an account restriction is set.",
+                "List three deployment choices in your own stack that would silently disable channel binding."
+            ],
+            "questions": [
+                {
+                    "answer": "A man in the middle holding a valid certificate who terminates the client's TLS and relays authentication to the real server over a second connection.",
+                    "question": "What attack does channel binding defeat?"
+                },
+                {
+                    "answer": "It includes data unique to the client's TLS connection, which differs from the attacker's connection to the real server.",
+                    "question": "Why does the relayed proof fail?"
+                },
+                {
+                    "answer": "Otherwise an attacker could force the binding to fail and push the client into authentication without binding.",
+                    "question": "Why is downgrade protection essential?"
+                },
+                {
+                    "answer": "Those where credentials are checked by an external service, or where TLS is terminated before reaching the server.",
+                    "question": "Which deployments break channel binding?"
+                },
+                {
+                    "answer": "It depends on secrecy of the credentials: a leaked server database lets an attacker compute valid proofs.",
+                    "question": "What is a key limitation?"
+                }
+            ],
+            "source": "blog.prosody.im (Prosody XMPP server team)",
+            "summary": "The post explains why TLS alone is a weak guarantee of server identity: any trusted CA can issue a certificate for any domain, CAs can be compromised, Certificate Transparency only helps after the fact and does not cover private CAs, and domain validation can be fooled by someone who intercepts traffic. It cites an incident where an attacker sitting on a public XMPP server's traffic obtained a valid certificate by answering validation challenges.\n\nChannel binding moves the defence into the authentication layer. The client proves knowledge of the shared secret, and the server proves it too, so authentication is mutual. Each proof includes data unique to the TLS connection in use. A man in the middle who terminates the client's TLS session and opens a separate one to the server has two different connections, so a proof bound to one fails on the other, and the attacker cannot forge either side without the password. In XMPP this is done with the SCRAM-PLUS mechanisms, and clients must refuse to downgrade to non-binding authentication when binding fails.\n\nThe post then covers deployment: Prosody 13 or later for TLS 1.3 support, the default hashed internal authentication, a recent TLS library, and what breaks it, such as authentication delegated to external services or TLS terminated outside the server. Limits are stated plainly: a leaked credential database lets an attacker compute valid proofs, server-to-server links have no shared secret, and it complements CAA and DNSSEC rather than replacing them.",
+            "tags": [
+                "tls",
+                "xmpp",
+                "authentication"
+            ],
+            "takeaways": [
+                "A valid certificate proves a CA vouched for a name, not that the party you authenticate to is the party terminating your TLS.",
+                "Channel binding ties the authentication exchange to the specific TLS connection, so relaying it over a second connection fails.",
+                "Mutual proof means the client also learns the server really knows the secret.",
+                "Without downgrade protection an attacker can simply force binding to fail, so clients must not silently fall back.",
+                "It works even with self-signed certificates because it does not rely on the CA ecosystem.",
+                "External authentication backends and TLS offloading break it, because the party checking the secret is not the party holding the TLS session.",
+                "If the server's credential store leaks, an attacker can compute valid proofs.",
+                "Server-to-server links have no shared secret and need other tools such as DNSSEC with DANE."
+            ],
+            "terms": [
+            ],
+            "title": "Channel Binding in Prosody",
+            "topic": "Security",
+            "url": "https://blog.prosody.im/channel-binding/",
+            "why": "A clear explanation of how authentication can be tied to the TLS connection so that a certificate-holding man in the middle still fails."
+        },
+        {
+            "category": "Malware",
+            "level": "Senior",
+            "popularity": "No view counts shown; indirect signal: two other honeypot operators reported the same campaign within 48 hours",
+            "practice": [
+                "Read the post and build a table of campaign stages with their purpose, persistence and defender-visible artefacts.",
+                "Write detection ideas in prose for a web-server process spawning download tools, then decide which log sources you would need.",
+                "In a lab VM you own, learn how a preload configuration file is normally used and what a baseline of it looks like.",
+                "Design, on paper, a low-interaction honeypot for a service you run and list what it must never do with input.",
+                "Practise attribution hygiene: list which claims in the post are evidence-backed and which are inference."
+            ],
+            "questions": [
+                {
+                    "answer": "It never executes attacker input; it parses the injected code, infers intent and returns a plausible response.",
+                    "question": "How does the honeypot avoid being a risk while staying convincing?"
+                },
+                {
+                    "answer": "The Windows host serves as an entry point into a wider Linux estate, including Proxmox hypervisors.",
+                    "question": "Why does the worm target Linux hosts from a Windows foothold?"
+                },
+                {
+                    "answer": "From mining pool statistics showing about 99 worker IDs and roughly 140 machines, despite per-victim sub-addresses.",
+                    "question": "How was campaign size estimated?"
+                },
+                {
+                    "answer": "It attacks the victim's own vulnerable endpoint to lock out rival attackers and makes the host look patched to scanners.",
+                    "question": "What is unusual about the NEMGUARD component?"
+                },
+                {
+                    "answer": "Web-server worker processes launching download utilities, and unexpected entries in the Linux preload configuration.",
+                    "question": "Name two defensive signals recommended."
+                }
+            ],
+            "source": "offsec.com (Keiran Smith, OffSec Community Chapters)",
+            "summary": "The author ran a private medium-interaction honeypot that imitates an IIS server and parses injected VB.NET code from NemesIIS exploitation attempts without ever executing it. It works out what the attacker wants and returns a plausible reply so the attacker moves to the next stage. Logs went to a SIEM with detection rules, payloads were hashed, removed from the host and analysed offline in pinned containers, and early weak emulation was improved iteratively while attacks continued.\n\nThe honeypot caught a Monero cryptojacking worm active for about four months. Stage one is a packed Windows miner that scans internal networks and attacks Linux hosts through SSH, exposed Docker APIs, PostgreSQL and ActiveMQ, treating the Windows host as an entry point into a Linux estate. Later stages install persistence, a control plane, a miner and a preload-based rootkit that hides processes and files, wipes logs and removes security agents, with Proxmox hosts specifically targeted. Each victim mines to its own sub-address, hiding botnet size. Pool statistics suggested about 140 machines. A later component attacks the victim's own NemesIIS endpoint to lock out rivals while making the host look patched to scans.\n\nThe author pieced together scope from public data such as an abuse report, a pool API, a listable storage bucket and a host-exposure search engine. Defensive lessons: patch, alert on web-server worker processes launching download utilities, check for unexpected preload entries, never treat a clean external scan as proof of health, and treat scanner IPs as probably compromised third parties.",
+            "tags": [
+                "honeypot",
+                "cryptojacking",
+                "worm"
+            ],
+            "takeaways": [
+                "A honeypot that never executes input but understands it can keep attackers engaged long enough to reveal later stages.",
+                "Iterating on emulation gaps is itself a source of intelligence: each failed lure showed what attackers expected.",
+                "Worms that treat a compromised Windows host as a bridge to Linux and hypervisors widen the blast radius far beyond the original vulnerability.",
+                "Per-victim wallet sub-addresses make botnet size hard to estimate from mining pool data alone.",
+                "Attackers may patch the hole they used to keep rivals out, so a clean external scan is not proof of a clean host.",
+                "A rootkit loaded through a preload file can be spotted by checking for unexpected entries in that file.",
+                "Public pool APIs and listable storage buckets leak operational data that helps defenders.",
+                "Analyse samples offline in pinned, disposable containers and delete them from the honeypot host."
+            ],
+            "terms": [
+                {
+                    "id": "T1014",
+                    "kind": "technique",
+                    "name": "Rootkit",
+                    "text": "Adversaries may use rootkits to hide the presence of programs, files, network connections, services, drivers, and other system components. Rootkits are programs that hide the existence of malware by intercepting/hooking and modifying operating system API calls that supply system information.",
+                    "url": "https://attack.mitre.org/techniques/T1014"
+                }
+            ],
+            "title": "From One Request to 140 Victims",
+            "topic": "Security",
+            "url": "https://www.offsec.com/blog/from-one-request-to-140-victims/",
+            "why": "A deep, hands-on dissection of a months-old worm caught by a custom honeypot, with solid scoping tricks and defender takeaways."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "No view counts shown; CISA KEV-listed, widely covered; Huntress counted 3,722 affected servers by Dec 15",
+            "practice": [
+                "Explain in your own words, on paper, how a file name in a request can become part of compiled code and why escaping matters.",
+                "Review the IIS logging configuration of a test server you own and list which fields you would need to spot the described path patterns.",
+                "Write a detection hypothesis in prose for a web worker process spawning discovery tools, and list false positives you would expect.",
+                "Build a patch-and-restart checklist for a Windows web server in your lab, including how to verify the installed framework version.",
+                "Draft an incident-response outline covering isolation, evidence preservation, credential rotation and key regeneration."
+            ],
+            "questions": [
+                {
+                    "answer": "The page file name from the request path is placed unescaped in generated code as a comment, so crafted characters can end the comment and inject code.",
+                    "question": "What is the root cause of NemesIIS?"
+                },
+                {
+                    "answer": "Paths longer than 259 characters skip a suspicious-path check, and a compressed page without a language declaration compiles as VB.NET.",
+                    "question": "Which two details help the request bypass defences?"
+                },
+                {
+                    "answer": "Stolen keys allow forged ViewState or authentication cookies, giving access even after patching.",
+                    "question": "Why are machine keys so important after exploitation?"
+                },
+                {
+                    "answer": "Some 500 and 404 responses still reflect partial attempts, and some 200 responses are not successful exploitation.",
+                    "question": "Why is HTTP status a poor success indicator?"
+                },
+                {
+                    "answer": "No patch exists, so take them offline or remove internet access and plan migration.",
+                    "question": "What should be done with Server 2012 and 2012 R2 hosts?"
+                }
+            ],
+            "source": "huntress.com (Huntress threat research)",
+            "summary": "Huntress tracks the NemesIIS flaw, a critical pre-authentication code injection in classic ASP.NET on IIS. ASP.NET compiles pages on first request and writes the page's file name into generated code as a comment. The name comes from the request path without escaping, so certain Unicode characters can end the comment and inject code. Two quirks help: very long paths skip a suspicious-path check, and a compressed page under the side-by-side assembly store has no language declaration, so it compiles as VB.NET. Injected code runs under the application pool identity.\n\nThe timeline runs from report on December 2 and patch on December 8 to exploitation and a full public write-up on December 9, then ransomware on old Server 2012 R2 hosts on December 12. Huntress describes request shapes such as marker checks, two-request loaders and arithmetic canaries, notes that HTTP status codes are unreliable, and lists post-exploitation: discovery commands, competing miners, web shells, disguised scheduled tasks, hidden admin accounts, privilege escalation tooling and theft of ASP.NET machine keys, which allow return access after patching. Microsoft reported an agentic framework automating attacks.\n\nThe core value is defensive: request-layer patterns in IIS logs, host telemetry such as the worker process spawning the compiler or discovery tools, correlation within seconds, and a response plan that stresses patching plus restart, limiting exposure, no patch for 2012 and 2012 R2, and rotating credentials and regenerating machine keys after suspected compromise.",
+            "tags": [
+                "iis",
+                "aspnet",
+                "detection"
+            ],
+            "takeaways": [
+                "The bug is a classic injection: untrusted data (the request path) ends up inside generated code.",
+                "Chaining small quirks, a path-length check bypass and a missing language declaration, turned an odd behaviour into pre-auth code execution.",
+                "HTTP status codes are poor indicators of success; 500s and 404s may be partial hits and some 200s are failures.",
+                "Stolen machine keys let attackers forge trusted values and return after the patch, so keys must be regenerated.",
+                "A pending reboot leaves vulnerable code loaded, so patching without restarting is incomplete.",
+                "Detection works best when several weak signals (carrier file read, compiler activity, signature match) are correlated within a short window.",
+                "Compiler activity alone is not proof of exploitation; validate rules with a benign canary.",
+                "End-of-life systems with no patch must be taken offline or isolated, not left exposed."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-233",
+                    "kind": "pattern",
+                    "name": "Privilege Escalation",
+                    "text": "An adversary exploits a weakness enabling them to elevate their privilege and perform an action that they are not supposed to be authorized to perform.",
+                    "url": "https://capec.mitre.org/data/definitions/233.html"
+                },
+                {
+                    "id": "CWE-94",
+                    "kind": "weakness",
+                    "name": "Code Injection",
+                    "text": "The product constructs all or part of a code segment using externally-influenced input from an upstream component, but it does not neutralize or incorrectly neutralizes special elements that could modify the syntax or behavior of the intended code segment.",
+                    "url": "https://cwe.mitre.org/data/definitions/94.html"
+                }
+            ],
+            "title": "Exploitation of NemesIIS (CVE-2026-142748) Targets IIS Servers Running ASP.NET",
+            "topic": "Security",
+            "url": "https://huntress.com/blog/nemesiis-exploitation-iis-aspnet",
+            "why": "It combines a clear root-cause explanation of a 9.8 pre-auth bug with concrete detection and response guidance from real intrusions."
+        }
+    ]
+}
