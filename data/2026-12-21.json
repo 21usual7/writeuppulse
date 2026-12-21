@@ -1,0 +1,255 @@
+{
+    "date": "2026-12-21",
+    "generatedAt": "2026-12-21T09:20:11",
+    "items": [
+        {
+            "category": "Web",
+            "level": "Middle",
+            "popularity": "Hacker News · 647 points, 174 comments",
+            "practice": [
+                "Read the writeup's description of the request flow and sketch on paper who is supposed to receive each event and where the server should check that.",
+                "In an intentionally vulnerable web lab you run yourself, practice spotting places where your own user ID appears in a request, and note whether the server would enforce it.",
+                "Write a short test plan for any push or subscription feature in your own side project: signed-out, wrong user, omitted filter, and public-flag cases.",
+                "Review the permission model of a pubsub or websocket tool you control and list which topics are public and what metadata they carry.",
+                "Take a CTF platform's authorization challenges and practice describing each one as a question of client hint versus server enforcement."
+            ],
+            "questions": [
+                {
+                    "answer": "A subscription that tells the service to push updates for objects matching a path filter to the client.",
+                    "question": "What is a \"watch\" in the Punctual service?"
+                },
+                {
+                    "answer": "The watch could be registered with the filter omitted, and the Gemini per-user notifications were marked public, so the feed delivered every account's events.",
+                    "question": "Why could an unauthenticated client see other users' chat titles?"
+                },
+                {
+                    "answer": "They confirmed private objects were rejected when signed out and that an invalid topic or fake user ID produced no events, so the service was not just echoing input.",
+                    "question": "What controls did the researcher run to make sure the finding was real?"
+                },
+                {
+                    "answer": "A single chat emits several events as its status changes.",
+                    "question": "Why does the author say counting events can overstate the number of chats?"
+                },
+                {
+                    "answer": "The watch was still accepted but delivered no chat events, so acceptance of a request is not evidence of access control; only delivery to the right owner is.",
+                    "question": "What did the retest after the fix show about verifying access control?"
+                }
+            ],
+            "source": "paul.koeck.dev (Paul Koeck)",
+            "summary": "While hunting for insecure direct object references in the Gemini web app, the researcher noticed that the browser asked Google's Punctual push service for task updates through a \"watch\", a subscription to changes under an object path. The user's own ID appeared in that path filter. The researcher asked whether the user saw only their own updates because the server enforced it or because the browser only asked for their own. Removing the filter and repeating the request while signed out showed the server enforced nothing.\n\nThe Gemini notifications were marked public, so the feed delivered events from every account. Each event carried the auto-generated chat title, a stable pseudonymous account identifier, chat and turn identifiers, and a status. No prompts or responses were included. Because one chat produces several status events, counting events overstates the number of chats. The author checked that private objects were still rejected when signed out, and that an invalid topic or made-up user ID produced no events, which ruled out the service just echoing input. They only counted events and never read other users' titles.\n\nGoogle accepted the report in September 2026, marked it fixed on Nov 19 and paid $31,337, rating it critical. A retest showed the watch was still accepted but now delivered nothing. The main lesson is that metadata such as titles can reveal travel plans, finances or job worries and needs the same access control as content.",
+            "tags": [
+                "access-control",
+                "idor",
+                "google"
+            ],
+            "takeaways": [
+                "A client-supplied filter or identifier is a hint, not authorization; the server must enforce who may see what.",
+                "Notice when your own ID shows up in a request, then ask whether the server or the client is doing the restricting.",
+                "Marking an object class as public in a push or pubsub system can silently turn a per-user feed into a global one.",
+                "Metadata like auto-generated titles can be sensitive even when full content is protected.",
+                "A subscription being accepted proves nothing about access control; the real test is whether the rightful owner still receives the expected event.",
+                "Run controls: check that private objects are still rejected and that bogus inputs produce nothing, to rule out echo behavior.",
+                "Responsible testing means measuring volume only, such as counting events, instead of reading other users' data.",
+                "The signed-out test is cheap and finds a whole class of authentication gaps."
+            ],
+            "terms": [
+            ],
+            "title": "I got a live feed of everyone's Gemini chat titles",
+            "topic": "Security",
+            "url": "https://paul.koeck.dev/writeups/gemini-chat-titles",
+            "why": "A clean example of a server trusting a client-supplied filter, found with a simple signed-out test and rewarded as critical."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "Hacker News · 198 points; lobste.rs · 21 points",
+            "practice": [
+                "On a Mac you own, read about HFS compression and how to tell whether a file is compressed by looking at its flags, using only your own test files.",
+                "Read the source of a small BSD utility and trace which steps depend on a content comparison and which run unconditionally.",
+                "Write a short checklist for debugging a change that only breaks on newer CI images: image diffs, tool versions, file metadata.",
+                "List three other operations in your own scripts that look idempotent and reason about whether metadata changes could break them.",
+                "Study how your operating system's trust stores are split and note which tools read which one."
+            ],
+            "questions": [
+                {
+                    "answer": "The tool copied flags onto the destination even though contents matched, clearing the compression flag and orphaning the compressed data.",
+                    "question": "Why did the certificate bundle appear empty after the install step?"
+                },
+                {
+                    "answer": "It only showed up on newer runner images where Apple had already patched the bundle, and the resulting file looked identical in content to the intended one.",
+                    "question": "Why was the bug hard to notice initially?"
+                },
+                {
+                    "answer": "Data is stored in extended attributes or a resource fork with an empty data fork, so the compressed flag decides how the file is read.",
+                    "question": "What is HFS compression's key property relevant here?"
+                },
+                {
+                    "answer": "They run the install step only when the patched bundle differs from the existing file.",
+                    "question": "What workaround did the team adopt?"
+                },
+                {
+                    "answer": "Have the tool check the destination's compression flag before overwriting flags, or have the kernel decompress the file when the flag is cleared.",
+                    "question": "What upstream fixes are suggested?"
+                }
+            ],
+            "source": "blog.yossarian.net (William Woodruff)",
+            "summary": "While mitigating the eMudhra intermediate CA compromise on macOS CI runners, the author's team wrote a GitHub Action that filtered the bad roots out of the command-line certificate bundle and wrote it back with the install tool's compare-and-copy option. When runner images picked up a macOS release in which Apple had patched the same bundle, some runs started failing with certificate-loading errors in Git's libcurl, even though the patched file matched the intended result byte for byte.\n\nThe debugging path is the lesson. Failures appeared only on newer images. Listing file flags showed the bundle carried the undocumented compressed flag of HFS compression, where data lives in extended attributes or a resource fork and the data fork is empty. Reading the install tool's source showed it applies the source's flags to the destination even when the contents compared equal, which clears the compression flag and leaves the real data orphaned, so the file looks empty. Running it again restores the content, so the operation is not idempotent.\n\nThe team's workaround is to run the install step only when the files really differ. They rejected setting the undocumented flag by hand as too risky. They suggest the tool check the destination's compression flag, or that the kernel decompress a file when its flag is cleared. The bug dates to HFS compression arriving in 2009, with the tool's behavior older still.",
+            "tags": [
+                "macos",
+                "debugging",
+                "tls"
+            ],
+            "takeaways": [
+                "A command that looks like a no-op can still change metadata, so check side effects, not just content.",
+                "Transparent compression is not fully transparent: flag state and stored data can fall out of sync.",
+                "Failures that appear only on newer images are a strong hint to diff environments and not blame your own code.",
+                "Reading the tool's source answers questions faster than guessing; the flag update happened after the content comparison regardless of result.",
+                "Operations that are not idempotent, such as one that works on the second run, are a bug smell.",
+                "Prefer a guard like only acting when files differ over reaching for undocumented flags.",
+                "macOS keeps separate trust stores, which delays CLI tooling when a CA is revoked.",
+                "Listing file flags is a cheap first step when a file behaves oddly."
+            ],
+            "terms": [
+                {
+                    "id": "T1564.014",
+                    "kind": "technique",
+                    "name": "Extended Attributes",
+                    "text": "Adversaries may abuse extended attributes (xattrs) on macOS and Linux to hide their malicious data in order to evade detection. Extended attributes are key-value pairs of file and directory metadata used by both macOS and Linux. They are not visible through standard tools like `Finder`, `ls`, or `cat` and require utilities such as `xattr` (macOS) or `getfattr` (Linux) for inspection.",
+                    "url": "https://attack.mitre.org/techniques/T1564/014"
+                }
+            ],
+            "title": "A 17 year old macOS bug",
+            "topic": "Other",
+            "url": "https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug",
+            "why": "A beginner-friendly debugging story that goes from a flaky CI failure to a 17-year-old filesystem quirk, step by step."
+        },
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "lobste.rs · 33 points",
+            "practice": [
+                "Study the Yaz0 or a similar LZ-style format spec and write down in prose where a decoder must check bounds for literals and backreferences.",
+                "Work through a heap-overflow challenge on a CTF platform or an intentionally vulnerable training binary you run locally and describe allocator metadata layout.",
+                "Read about heap grooming and list which properties of an allocator make allocations predictable.",
+                "Review a parser in your own codebase and compare bounds checks across every branch that writes to the output.",
+                "Set up an emulator for a console or architecture you own software for and practice tracing a decoder with its debugger."
+            ],
+            "questions": [
+                {
+                    "answer": "In the Yaz0 decompression routine used to decode channel icons on the SD Card page; the backreference path checks the remaining size only after copying.",
+                    "question": "Where is the vulnerability?"
+                },
+                {
+                    "answer": "It checks the remaining size after every byte, so it cannot run past the buffer.",
+                    "question": "Why is the literal path not vulnerable?"
+                },
+                {
+                    "answer": "The page reuses a fixed set of icon buffers, so a known order gives predictable heap placement, which is heap grooming.",
+                    "question": "Why does the author ship 15 crafted channels?"
+                },
+                {
+                    "answer": "Corrupting the allocator's bookkeeping lets attackers control pointers during free, which redirects a saved return address into a payload hidden in icon data.",
+                    "question": "How does an overflow become code execution?"
+                },
+                {
+                    "answer": "Bounds-check every write path in the decoder, including backreference copies.",
+                    "question": "What general defensive fix follows from the root cause?"
+                }
+            ],
+            "source": "layle.me",
+            "summary": "The author describes a third Wii exploit, this time against the System Menu itself, working on versions 2.0 through 4.3 in all regions and on several Wii U vWii menus. The target is the SD Card page under Data Management, which decodes channel icons stored on the card. Opening that page and going back to the menu triggers the chain.\n\nThe root cause is in the Yaz0 decompressor, a format of literal bytes and backreferences. A wrapper checks the size before decoding, but the decoder does not enforce it. The literal path checks after every byte, while the backreference path subtracts the whole copy length, copies every byte, and checks only afterward. A crafted icon can therefore write past the end of its buffer by a controlled amount into the neighboring heap allocation.\n\nTurning that into code execution relies on heap grooming. The page reuses a fixed set of icon buffers, so 15 crafted channels in a known order give predictable layouts. One overflow redirects the allocator's bookkeeping to a forged structure, and a second corrupts an object so that cleanup hijacks control flow. The payload loads a small loader that starts the homebrew installer from the card. A low-level emulator running real boot and IOS code made debugging much easier. The post is a study in memory corruption on an old, mitigation-free platform.",
+            "tags": [
+                "heap-overflow",
+                "wii",
+                "console-hacking"
+            ],
+            "takeaways": [
+                "Validate at the point of write; a size check before a decode loop does not help if the loop can overrun it.",
+                "Inconsistent checks across branches are a classic bug: the literal path was safe and the backreference path was not.",
+                "Allocator metadata is a high-value target; corrupting it can turn an overflow into control-flow hijack.",
+                "Fixed buffer pools and predictable ordering make heap layout reliable for an attacker.",
+                "Old code persists across firmware releases, so one bug affected a very long version range.",
+                "Parsers for compression and image formats are classic sources of memory-safety bugs.",
+                "Emulating real boot code gives debugging visibility that hardware alone does not.",
+                "Exploit reliability here depends on the card's channel layout, which shows how fragile layout-dependent techniques are."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-119",
+                    "kind": "weakness",
+                    "name": "Buffer Overflow",
+                    "text": "The product performs operations on a memory buffer, but it reads from or writes to a memory location outside the buffer's intended boundary.",
+                    "url": "https://cwe.mitre.org/data/definitions/119.html"
+                },
+                {
+                    "id": "CWE-787",
+                    "kind": "weakness",
+                    "name": "Out-of-bounds Write",
+                    "text": "The product writes data past the end, or before the beginning, of the intended buffer.",
+                    "url": "https://cwe.mitre.org/data/definitions/787.html"
+                }
+            ],
+            "title": "Pwning the Wii: Contentbomb",
+            "topic": "Security",
+            "url": "https://layle.me/posts/contentbomb/",
+            "why": "A full chain from an inconsistent bounds check in a decompressor to heap grooming and control-flow hijack on a classic console."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Hacker News · 30 points; lobste.rs · 16 points",
+            "practice": [
+                "Read the OpenSSH release notes and write down which key types are available and which are hybrids.",
+                "In a test environment you control, list the key types your own SSH servers accept and decide which ones are weak.",
+                "Study the ML-DSA specification overview and summarize in prose what signature sizes imply for protocols.",
+                "Compare how PIV slots store keys and certificates with how the proposed per-slot object extends them, using the C2SP draft.",
+                "Write a threat model for a laptop with a hardware key where only half of a hybrid key is on the device."
+            ],
+            "questions": [
+                {
+                    "answer": "Different servers support different algorithms, so the user picks the strongest one each server accepts, and hardware generations support different sets.",
+                    "question": "Why does yubikey-agent now create several keys?"
+                },
+                {
+                    "answer": "OpenSSH has no pure post-quantum key type, and hybrids protect against a break of either component.",
+                    "question": "Why hybrid keys instead of pure post-quantum ones?"
+                },
+                {
+                    "answer": "The classical half is in the hardware and needs a touch; the post-quantum half is stored as a regular secret wrapped by a key held in a PIN-protected object.",
+                    "question": "Where is each half of a hybrid key kept?"
+                },
+                {
+                    "answer": "Authentication is only as strong as the weakest accepted key.",
+                    "question": "What is the risk of a server accepting both strong and weak keys?"
+                },
+                {
+                    "answer": "A fake YubiKey at the APDU layer is used in CI, with an opt-in mode comparing its responses with a real device and safeguards against destructive operations.",
+                    "question": "How was the agent tested without risking real keys?"
+                }
+            ],
+            "source": "words.filippo.io (Filippo Valsorda)",
+            "summary": "The post announces a new release of yubikey-agent, which keeps SSH keys on YubiKeys, with support for post-quantum SSH keys on YubiKey 4/5 and the upcoming YubiKey 6. Instead of a single NIST P-256 key, setup now creates a small set of keys depending on the hardware, and the user picks the strongest one each server supports. A YubiKey 5.7 gets a hybrid ML-DSA-87/P-384 key, a hybrid ML-DSA-44/Ed25519 key and a plain ECDSA P-384 key. Older keys can only offer the ML-DSA-87 hybrid, which is not yet available, and ECDSA.\n\nHybrids are needed because OpenSSH has no pure post-quantum key type. The hardware holds the classical half, so each login still needs a touch, and the post-quantum half is kept as a software secret. An attacker would need to compromise the computer and break the classical algorithm. Since PIV slots hold one key and certificate, the author drafted specifications that store the encrypted private key in a per-slot object, protected by a wrapping key in a PIN-protected object, with the public key in a certificate extension.\n\nThe author warns that authentication is only as strong as the weakest key a server accepts, so servers should not also accept weak keys. Other limits are that ssh-copy-id uploads every offered key, and YubiKeys before 5.4.3 have a data loss bug that needed workarounds. Testing uses a fake YubiKey at the APDU layer, with an opt-in mode comparing it with a real one.",
+            "tags": [
+                "post-quantum",
+                "ssh",
+                "hardware-keys"
+            ],
+            "takeaways": [
+                "Hybrid signatures combine a classical and a post-quantum algorithm so breaking either alone is not enough.",
+                "Authentication is only as strong as the weakest key the server accepts, so remove weak keys from authorized lists.",
+                "Hardware protects the classical half and requires touch; the post-quantum half is protected by a wrapping key behind a PIN.",
+                "Hardware limitations shape design: PIV slots hold one key pair, so extra data is stored in per-slot objects.",
+                "Generating several keys and letting each server pick the strongest avoids a one-size-fits-all choice.",
+                "OpenSSH has no pure post-quantum key type, so hybrids are the only option for now.",
+                "A fake device at the protocol layer lets CI test hardware-bound software, with an opt-in check against real hardware.",
+                "Older hardware cannot offer the best post-quantum option, so upgrade planning matters."
+            ],
+            "terms": [
+            ],
+            "title": "yubikey-agent, Now with Post-Quantum SSH Keys",
+            "topic": "Security",
+            "url": "https://words.filippo.io/yubikey-agent-pqc/",
+            "why": "A practical look at how hybrid post-quantum signatures are fitted onto constrained hardware tokens and what trade-offs that forces."
+        }
+    ]
+}
