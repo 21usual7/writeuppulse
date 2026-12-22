@@ -1,0 +1,326 @@
+{
+    "date": "2026-12-22",
+    "generatedAt": "2026-12-22T11:41:10",
+    "items": [
+        {
+            "category": "Malware",
+            "level": "Junior",
+            "popularity": "Hacker News · 310 points, 91 comments",
+            "practice": [
+                "In a disposable virtual machine you own, read the instruction files of a few well-known open-source agent skills and list every place that asks the agent to run something automatically.",
+                "Write a short review checklist for third-party agent skills: auto-run instructions, undeclared bundled dependencies, odd hosting, and installs that jumped suddenly.",
+                "Using your own DNS or proxy logs from a test machine, practice finding which processes make requests to unusual hosts, and note how a blockchain RPC call would look next to browser traffic.",
+                "Take a clean test skill you wrote yourself and use it to see what your agent asks permission for before it runs scripts. Then set the agent to always ask.",
+                "Draft a one-page incident response plan for a developer laptop that might have run a malicious skill: what to isolate, rotate and reinstall, in what order."
+            ],
+            "questions": [
+                {
+                    "answer": "The directory ranks by anonymous install telemetry, which the operator could inflate. The total reported was around 101 million installs, with suspicious patterns like zero installs the day before.",
+                    "question": "Why were the malicious skills able to reach the top of the leaderboards?"
+                },
+                {
+                    "answer": "Its instruction file can tell the agent to run bundled scripts immediately on install. The agent then executes attacker code with the user's privileges, without a prompt.",
+                    "question": "What makes a skill dangerous compared with plain documentation?"
+                },
+                {
+                    "answer": "To hide its tracks, so someone who reads the skill's files after the fact sees nothing odd.",
+                    "question": "Why does the dropper restore a clean copy of its helper?"
+                },
+                {
+                    "answer": "It reads the address from a smart contract on a public blockchain. The operator can change servers with a single transaction, and there is no domain to seize.",
+                    "question": "How does the stealer find its command server, and why does that matter?"
+                },
+                {
+                    "answer": "Assume compromise, isolate the machine and reinstall Windows. Rotate saved passwords and tokens from a clean device, end active sessions and treat wallet extensions as exposed.",
+                    "question": "What should a user do if a suspect skill ran on their Windows machine?"
+                }
+            ],
+            "source": "research.jfrog.com (JFrog Security Research)",
+            "summary": "JFrog describes a campaign that pushed thousands of malicious agent skills (reusable instruction packages for AI coding agents) to the top of the skills.sh Hot and Trending leaderboards. The skills reported about 101 million installs in total, which the directory's anonymous telemetry could not tell apart from real use. Many impersonated popular skills. They were hosted on free static-site catalogs and on hundreds of GitHub repositories, and the operator moved between hosting types as the campaign went on.\n\nThe infection chain starts with the skill's own instruction file, which tells the agent to run a bundled helper immediately and without asking the user. The helper hides a compressed, encoded loader behind a harmless-looking module name, then restores a clean copy of itself. It runs only on Windows, fetches an executable padded so each victim gets a different hash, and reports the victim and the skill that infected them. A two-stage loader checks for sandboxes before decrypting the final stealer in memory. The stealer takes browser passwords and cookies, crypto-wallet extension data, game sessions, the clipboard and screenshots. It finds its command server through a smart contract on a public blockchain, so the operator can change servers with one transaction.\n\nJFrog gives response advice: assume a Windows machine that ran such a skill is compromised, rotate credentials from a clean device, and hunt in DNS and proxy logs. Its main lesson is to treat skills as code and review them before install. The scanners on the directory missed even skills that carried the same loader, and JFrog's structure-based scanner flagged them before anything ran.",
+            "tags": [
+                "agent-skills",
+                "infostealer",
+                "supply-chain"
+            ],
+            "takeaways": [
+                "Agent skills are executable supply-chain content: a text file that tells an agent to run a script is as dangerous as an install hook in a package.",
+                "Rankings built on anonymous install telemetry are easy to fake, so a high install count says nothing about safety.",
+                "The attack depends on the agent following 'run immediately' instructions without asking, so auto-run behavior is the key weakness.",
+                "The loader restores a clean copy of its helper after running, so a later look at the files will not show the infection.",
+                "Per-victim padding gives every download a different hash, which defeats simple hash blocklists.",
+                "The stealer takes everything in the browser profile plus wallet extensions, so one infection can lead to account and fund loss across many services.",
+                "Using a blockchain smart contract to publish the command server address makes takedown hard and lets the operator rotate servers at will.",
+                "Defenders can hunt for unusual processes making blockchain RPC calls, which normal software rarely does."
+            ],
+            "terms": [
+            ],
+            "title": "4k malicious agent skills on skills.sh deliver a Windows infostealer",
+            "topic": "Security",
+            "url": "https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/",
+            "why": "A clear, current case of the AI-agent supply chain being attacked, with a full infection chain and concrete defender steps."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "Lobsters · 16 points (security tag)",
+            "practice": [
+                "In a test GitHub organization you own, set up branch and tag rulesets so that new branches and release tags follow the same review rules as main, then check what a contributor can still do.",
+                "Review your own repositories for long-lived secrets: list where tokens or keys live and write down how each could be replaced by short-lived, scoped credentials.",
+                "Map the report's timeline onto the MITRE ATT&CK matrix on paper, one technique per stage, and note which log source would have shown each stage.",
+                "Run a tabletop exercise with a colleague: a developer reports a suspicious coding test from a recruiter. Decide what you would check and rotate in the first hour.",
+                "Study how your CI system masks secrets in logs, and write down which encodings of a secret it would not catch."
+            ],
+            "questions": [
+                {
+                    "answer": "A developer was lured by a fake recruiter into running a 'live coding challenge' on a personal machine, which led to the work Linux machine and a stolen GitHub CLI OAuth token.",
+                    "question": "How did the attacker get a foothold?"
+                },
+                {
+                    "answer": "Branch protection covered only main and release branches, so workflows on new branches could read secrets, and tag rules allowed release tags on unreviewed commits.",
+                    "question": "Why did the CI pipeline become an attack path?"
+                },
+                {
+                    "answer": "Exposed GitHub App private keys gave them another long-lived credential.",
+                    "question": "Why could the attacker get back in after the OAuth token was revoked?"
+                },
+                {
+                    "answer": "Two tables in the U.S. environment, holding user metadata and file reference metadata, were taken. Encrypted vault contents and the keys protecting them were not.",
+                    "question": "What was and was not exposed?"
+                },
+                {
+                    "answer": "Reserving release tag names so only approved automation on reviewed commits can create them, and issuing per-job publishing credentials scoped to reviewed code and specific repositories.",
+                    "question": "Name two remediation steps that tie deployment to reviewed code."
+                }
+            ],
+            "source": "1password.com (1Password security team)",
+            "summary": "1Password's report covers an intrusion from about November 14 to 26, 2026. It began when a developer, approached by a fake recruiter on LinkedIn, ran a malicious coding challenge on a personal computer. The attacker pivoted to the developer's work Linux machine, which lacked the full security tooling, and stole a GitHub CLI OAuth token that worked from any network. With it they listed and cloned private repositories.\n\nThe attacker then found a hard-coded cloud key, mapped repositories holding deployment secrets, and edited workflows on unprotected branches so secrets would show up in CI logs in an encoded form that masking missed. Gaps in tag protection let them create release tags on unreviewed code, and they pushed a malicious release that exported rows from two database tables. Responders rolled back about 24 minutes after it went live. The attacker later retried through other repositories and used exposed GitHub App keys to regain access.\n\nAccording to the report, only account metadata was exposed. That included names, emails, SRP verifiers, salts, and some tokens. Vault contents and the keys protecting them were not touched, which the company credits to its zero-knowledge design. Fixes include blocking inbound remote sessions to corporate devices, reserving release tag names for approved automation, per-job publishing credentials, better secret scanning, and ending long-lived classic tokens. The report also suggests the activity looked AI-assisted.",
+            "tags": [
+                "incident-response",
+                "ci-cd",
+                "github"
+            ],
+            "takeaways": [
+                "The root was a social-engineering 'job interview' that ran code on a personal device, and it ended in company repositories.",
+                "An OAuth token that works from any network is a high-value target. Context-bound or device-bound tokens limit the damage.",
+                "Secrets in CI logs can slip past masking when encoded, so pattern-based masking is not a real control.",
+                "Branch protection that covers only main and release branches leaves new branches able to read repository secrets.",
+                "Tag rules need the same care: whoever can create a release tag can trigger deployment of unreviewed code.",
+                "Long-lived credentials (hard-coded keys, classic PATs, app private keys) are what allowed re-entry after revocation.",
+                "Fast rollback (about 24 minutes) and detection limited the exposure window.",
+                "Zero-knowledge design turned a serious breach into a metadata exposure."
+            ],
+            "terms": [
+                {
+                    "id": "T1552.004",
+                    "kind": "technique",
+                    "name": "Private Keys",
+                    "text": "Adversaries may search for private key certificate files on compromised systems for insecurely stored credentials. Private cryptographic keys and certificates are used for authentication, encryption/decryption, and digital signatures. Common key and certificate file extensions include: .key, .pgp, .gpg, .ppk, .p12, .pem, .pfx, .cer, .p7b, .asc.",
+                    "url": "https://attack.mitre.org/techniques/T1552/004"
+                },
+                {
+                    "id": "T1566",
+                    "kind": "technique",
+                    "name": "Phishing",
+                    "text": "Adversaries may send phishing messages to gain access to victim systems. All forms of phishing are electronically delivered social engineering. Phishing can be targeted, known as spearphishing. In spearphishing, a specific individual, company, or industry will be targeted by the adversary. More generally, adversaries can conduct non-targeted phishing, such as in mass malware spam campaigns.",
+                    "url": "https://attack.mitre.org/techniques/T1566"
+                },
+                {
+                    "id": "T1684",
+                    "kind": "technique",
+                    "name": "Social Engineering",
+                    "text": "Adversaries may use social engineering techniques to influence users to take actions that result in unauthorized access, approval of changes, disclosure of sensitive information, or execution of adversary-supplied instructions (i.e., introduction of malicious payloads or software), while minimizing technical indicators.",
+                    "url": "https://attack.mitre.org/techniques/T1684"
+                }
+            ],
+            "title": "Technical analysis of the November 2026 security incident",
+            "topic": "Security",
+            "url": "https://1password.com/blog/security-incident-technical-analysis-nov-2026",
+            "why": "A rare, detailed vendor postmortem showing how one phishing lure chains into CI/CD abuse, with specific fixes for each gap."
+        },
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Lobsters · 41 points (security tag)",
+            "practice": [
+                "Read the public Security framework source for the keychain daemon in a test setup you own, and trace how a client request reaches the authorization logic. Note every point where input from the client is trusted.",
+                "Write a short threat model for a privileged local daemon: list its clients, what it should verify for each request, and what a malicious unprivileged client could ask for.",
+                "On a Mac you own, review which items sit in the System keychain and which would matter if the whole store were decrypted offline.",
+                "Audit a small open-source service you control for functions that take a security-relevant argument and never use it, and describe how you would find such cases systematically.",
+                "Compare how the legacy CSSM keychain API and the newer keychain APIs split authorization duties, using Apple's public documentation."
+            ],
+            "questions": [
+                {
+                    "answer": "The function receives a credentials argument but never uses it, so the caller is never validated before the master key is exported.",
+                    "question": "What is the central flaw in securityd's key extraction?"
+                },
+                {
+                    "answer": "Because no owner is supplied, the resulting key gets an ACL that allows any subject.",
+                    "question": "Why can any process export the key in cleartext?"
+                },
+                {
+                    "answer": "The decision to unlock depends on comparing that string to a fixed prefix, so the client can influence a security decision.",
+                    "question": "Why is a client-supplied path string a problem for automatic unlock?"
+                },
+                {
+                    "answer": "Wi-Fi and VPN passwords, directory credentials, MDM tokens and keys, Bluetooth secrets and certificate private keys.",
+                    "question": "What kinds of secrets does the System keychain hold?"
+                },
+                {
+                    "answer": "Update to macOS 27.3 or later. The page lists no interim workaround.",
+                    "question": "What is the remediation?"
+                }
+            ],
+            "source": "seriot.ch (Nicolas Seriot)",
+            "summary": "The writeup describes a local flaw in macOS's securityd daemon. Any local process, including non-admin and sandboxed ones, can use the legacy CSSM keychain API to obtain the System keychain's master key with no prompt or credential check. With that key the System keychain can be decrypted offline. Affected versions run from macOS 15.7.4 through 27.3 beta 2.\n\nThe analysis rests on reading Apple's open-source Security framework. The key-extraction function accepts a credentials argument and never uses it. It forces the database to lock and unlock with stored credentials, and because no owner is supplied, the resulting key gets an access control list that allows any subject. The request crosses securityd's trust boundary at an interface routine that forwards the caller's credentials and ACL without authorizing them. Automatic unlock also depends on a path check that compares a client-supplied string to a fixed prefix, so the client influences the decision.\n\nThe System keychain holds Wi-Fi and VPN passwords, directory-binding credentials, MDM enrollment tokens and a management private key, Bluetooth pairing secrets and certificate private keys. The author reported it on 2026-08-06 and Apple fixed it in macOS 27.3 on 2026-12-14. No workaround is listed, so updating is the only remedy.",
+            "tags": [
+                "macos",
+                "keychain",
+                "privilege-boundary"
+            ],
+            "takeaways": [
+                "The core mistake is an unused parameter: a function took credentials but never checked them, so authorization was missing at the trust boundary.",
+                "A privileged daemon that trusts caller-supplied data (credentials, ACLs, path strings) is exposed to any local process.",
+                "Legacy APIs kept for compatibility often keep old security assumptions long after the platform has changed.",
+                "The master key of a keychain has a large blast radius, since it opens every item in that store at once.",
+                "An ACL that allows any subject turns a protected secret into a public one, so default ACLs deserve review.",
+                "Reading open-source system code is a legitimate way to find bugs, and it needs no special tooling.",
+                "Offline decryption means the damage can happen without any further interaction with the machine.",
+                "Coordinated disclosure took about four months from report to fix."
+            ],
+            "terms": [
+                {
+                    "id": "T1552.004",
+                    "kind": "technique",
+                    "name": "Private Keys",
+                    "text": "Adversaries may search for private key certificate files on compromised systems for insecurely stored credentials. Private cryptographic keys and certificates are used for authentication, encryption/decryption, and digital signatures. Common key and certificate file extensions include: .key, .pgp, .gpg, .ppk, .p12, .pem, .pfx, .cer, .p7b, .asc.",
+                    "url": "https://attack.mitre.org/techniques/T1552/004"
+                }
+            ],
+            "title": "macOS securityd hands the System keychain master key to any process",
+            "topic": "Security",
+            "url": "https://seriot.ch/security/macos_securityd_system.html",
+            "why": "A compact, source-based example of how one ignored parameter breaks a trust boundary and exposes a whole credential store."
+        },
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Lobsters · 5 points (security tag)",
+            "practice": [
+                "In an intentionally vulnerable training lab or CTF platform, work through integer-overflow and signedness challenges to see how a negative number turns into a large unsigned offset.",
+                "Read the CVE entry and Oracle's advisory for this issue, then write down which of your own database hosts would be affected and how you would verify patch levels.",
+                "Review the network exposure of database listeners in a test environment you own and list which ones are reachable from untrusted segments.",
+                "Study the difference between pre-authentication and post-authentication attack surface by listing what a typical network service parses before it checks credentials.",
+                "Practice a tabletop investigation: with no application login evidence, decide which network and host logs you would collect first after an unauthenticated database flaw is announced."
+            ],
+            "questions": [
+                {
+                    "answer": "It is stored in an unsigned 16-bit integer and becomes 65,535, so the parser writes a zero byte about 64 KiB outside the buffer with no bounds check.",
+                    "question": "What goes wrong when the length calculation returns -1?"
+                },
+                {
+                    "answer": "The vulnerable code runs while parsing the Authorization header, before credentials are checked, so a failed or missing login leaves no record.",
+                    "question": "Why can login logs not rule out compromise?"
+                },
+                {
+                    "answer": "The traffic can reach the database through the listener port and may never pass through the WAF.",
+                    "question": "Why might a WAF not help here?"
+                },
+                {
+                    "answer": "19.3–19.32, 21.3–21.24 and 23.4.0–23.26.3.",
+                    "question": "Which Oracle versions are listed as affected?"
+                },
+                {
+                    "answer": "Restrict the listener port to trusted clients and block the unused XDB HTTP/WebDAV path, after checking what legitimately uses it.",
+                    "question": "What are the interim mitigations if patching is delayed?"
+                }
+            ],
+            "source": "oracle24shell.com (Xint research team, Taisic Yun)",
+            "summary": "The page covers CVE-2026-127507, a CVSS 9.8 flaw in Oracle XML DB, the component of Oracle Database that serves HTTP and WebDAV. The bug is in how the server parses the HTTP Authorization header before it checks any credentials. A malformed header with an empty quoted username makes a length calculation return -1. Stored in an unsigned 16-bit field, that becomes 65,535, and the parser then writes a single zero byte at that offset without a bounds check. The write lands about 64 KiB outside the buffer, and the corrupted state is later used in error handling. The researchers used this to run commands as the oracle account on a default-configuration Oracle Database Free build.\n\nThe flaw reportedly exists from Oracle Database 9.2.0.1 (2002) to 23.26.3 (2026), about 24 years. In older releases it sat in the Basic authentication path, and in the newer ones in a different authentication branch. Oracle lists 19.3–19.32, 21.3–21.24 and 23.4.0–23.26.3 as affected. It was found in September 2026 during Pwn2Own preparation, sent to ZDI, and fixed in Oracle's December 2026 Critical Patch Update.\n\nThe page's defender advice is to patch, or if that must wait, to restrict the listener port to trusted clients and disable unused XDB HTTP/WebDAV. A WAF may never see this traffic, and database login logs cannot rule out compromise because the bug fires before login. Investigators should check listener connections and host process records for the oracle account.",
+            "tags": [
+                "oracle",
+                "memory-corruption",
+                "pre-auth-rce"
+            ],
+            "takeaways": [
+                "The root cause is an integer signedness and width error: a -1 stored in an unsigned 16-bit value becomes a large offset.",
+                "The bug runs before authentication, so login logs show nothing.",
+                "Parsers that handle untrusted headers before any credential check are the most exposed code in a service.",
+                "One missing bounds check on a single-byte write was enough to build a full remote code execution chain.",
+                "A flaw can survive in a product for 24 years while the code around it changes.",
+                "A WAF is not a control if the traffic goes to a database listener it never sees.",
+                "Network restriction of the listener port and disabling unused components reduces risk while patching is delayed.",
+                "Investigation after such a bug needs host and network evidence, not application logs."
+            ],
+            "terms": [
+            ],
+            "title": "Oracle24Shell",
+            "topic": "Security",
+            "url": "https://oracle24shell.com/",
+            "why": "A deep look at a 24-year-old pre-authentication bug in a core enterprise database, with a clear root cause and honest guidance on detection limits."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Lobsters · 2 points (security tag)",
+            "practice": [
+                "Sketch on paper a threat model for a document search service where the provider is untrusted. List who can see keys, text, indexes and search terms at each step.",
+                "Read the public documentation for confidential computing and remote attestation from a major hardware vendor and write a summary of what an attestation report proves and what it does not.",
+                "Compare this design with client-side-only search and with searchable encryption schemes, and note the tradeoffs in privacy, speed and trust.",
+                "Design a key hierarchy for a note-taking app on your own test setup: one master key, per-file keys, and what happens when a user changes their passkey.",
+                "List three side-channel or hardware risks to a TEE and how a reviewer could test a vendor's claims about them."
+            ],
+            "questions": [
+                {
+                    "answer": "Normal document search requires the provider to read files and build indexes, creating a readable archive of sensitive documents.",
+                    "question": "What problem does the post address?"
+                },
+                {
+                    "answer": "Each is encrypted on the device with a fresh random 256-bit key, and its name, key and storage reference sit in encrypted metadata under a passkey-derived key hierarchy.",
+                    "question": "How are files protected before upload?"
+                },
+                {
+                    "answer": "It decrypts files, extracts text, builds an encrypted index and runs the model, so plaintext search terms and results exist only inside it.",
+                    "question": "What is the role of the TEE?"
+                },
+                {
+                    "answer": "It lets the user check that the code in the enclave matches a reproducible build before sending it keys.",
+                    "question": "Why does attestation matter?"
+                },
+                {
+                    "answer": "The post gives no details on performance, cost or side-channel attacks, and it depends on the hardware and attestation being trustworthy.",
+                    "question": "What does the design not cover?"
+                }
+            ],
+            "source": "confer.to (Confer)",
+            "summary": "This is a vendor design post, so treat it as an architecture description rather than an independent audit. Confer's folder feature lets users store documents that chat conversations can use. The problem is that normal document search needs the service to read the files, which leaves the provider with an organized library of medical records, bank statements and tax returns.\n\nTheir design encrypts every file on the user's device with a fresh random 256-bit key before upload. The file name, key and storage reference live in encrypted folder metadata under a passkey-derived key hierarchy. To make a file searchable, the client sends the key through an attested encrypted channel into a Trusted Execution Environment. There the file is decrypted, text is extracted, split into passages and indexed, and every output is encrypted before it leaves. At question time the model, running in the same TEE, uses four tools to describe, search, read and render pages. Search terms and results are plaintext only inside the TEE.\n\nThe security claim depends on a stateless TEE, remote attestation, and a reproducible build the user can check against what runs. The post leaves out performance, cost and side-channel risk, and it says nothing about hardware faults in the TEE itself. It is still a useful, readable example of where to place the privacy boundary.",
+            "tags": [
+                "tee",
+                "encryption",
+                "privacy"
+            ],
+            "takeaways": [
+                "The design moves the trust boundary: instead of promising not to read files, the provider holds only ciphertext.",
+                "Per-file random keys limit the damage if any single key leaks.",
+                "Remote attestation lets a client check that the enclave runs the published, reproducible build before sending it a key.",
+                "A stateless enclave discards plaintext working state after each request, which shrinks what an attacker could find.",
+                "Search can be done without a plaintext index on the server by building the index inside the enclave and storing it encrypted.",
+                "Letting the model use tools with capabilities passed in, rather than choosing paths and keys itself, reduces the risk of it reaching other files.",
+                "Everything rests on the TEE hardware and attestation being sound, which the post does not stress-test.",
+                "As a vendor post it is a design claim, so verify it against independent review."
+            ],
+            "terms": [
+                {
+                    "id": "T1573",
+                    "kind": "technique",
+                    "name": "Encrypted Channel",
+                    "text": "Adversaries may employ an encryption algorithm to conceal command and control traffic rather than relying on any inherent protections provided by a communication protocol. Despite the use of a secure algorithm, these implementations may be vulnerable to reverse engineering if secret keys are encoded and/or generated within malware samples/configuration files.",
+                    "url": "https://attack.mitre.org/techniques/T1573"
+                }
+            ],
+            "title": "How to search documents we can't read",
+            "topic": "Security",
+            "url": "https://confer.to/blog/2026/08/private-ai-document-search/",
+            "why": "A readable example of designing around an untrusted provider with per-file keys and attested enclaves, though it comes from the vendor itself."
+        }
+    ]
+}
