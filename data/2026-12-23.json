@@ -1,0 +1,286 @@
+{
+    "date": "2026-12-23",
+    "generatedAt": "2026-12-23T10:10:46",
+    "items": [
+        {
+            "category": "Blue Team",
+            "level": "Junior",
+            "popularity": "SANS Internet Storm Center diary, also listed in Malware Patrol's Security Signals roundup; no vote count shown",
+            "practice": [
+                "Set up a honeypot on an isolated machine or cloud instance you own and collect a week of events before drawing any conclusions.",
+                "Take a public sample log dataset and build a one-screen daily summary with all times in a single zone.",
+                "Define a handful of intent categories, such as probing, reconnaissance and takeover, then classify requests from your own web server logs by hand and compare with an automated grouping.",
+                "Read the configuration reference of your honeypot and list every setting that could distort what the logs appear to show.",
+                "Audit your home router and lab devices for Telnet, default passwords and management pages reachable from outside."
+            ],
+            "questions": [
+                {
+                    "answer": "The web logs used local time while the session logs used UTC, so events could not be lined up reliably without a common clock.",
+                    "question": "Why did the author convert all timestamps to UTC?"
+                },
+                {
+                    "answer": "Requests that had looked like ordinary scanning turned out to be attempts to get a reverse shell.",
+                    "question": "What did showing the full request body change?"
+                },
+                {
+                    "answer": "The honeypot was configured to accept credentials at random, so success was a property of the sensor and not evidence of a real weak password.",
+                    "question": "Why did some attacker logins appear successful?"
+                },
+                {
+                    "answer": "Hit counts show who is noisy, while intent shows who is only probing and who is trying to gain control.",
+                    "question": "What does grouping by intent add compared with ranking by hit count?"
+                }
+            ],
+            "source": "isc.sans.edu (guest diary by Alain Jesulus)",
+            "summary": "A SANS.edu student running a DShield honeypot was swamped by data: dozens of daily web logs, SSH and Telnet session files with tens of thousands of events from a single address, and firewall logs, with some sources recording local time and others UTC. With help from an AI assistant he wrote a small reporting script that backs up the logs first, normalizes all timestamps to UTC, produces one-screen reports and shows request bodies in full.\n\nThe script ranks source addresses, summarizes a chosen address, groups attempts against the React2Shell flaw by what each request was trying to do, and summarizes SSH and Telnet sessions. Grouping by intent separated four actors whose goals ranged from a harmless marker probe up to remote shell access.\n\nTwo earlier readings turned out to be wrong. A request that looked like a simple scan in a truncated view was an attempt to open a reverse shell, and many apparent login failures were really commands used to escape into a shell. Successful logins were produced by the honeypot's randomized authentication setting.",
+            "tags": [
+                "honeypot",
+                "log analysis",
+                "detection"
+            ],
+            "takeaways": [
+                "Back up raw logs before analyzing them.",
+                "Normalize every source to one time zone before correlating events.",
+                "Truncated views can completely change how a request is interpreted, so read the full body.",
+                "Grouping requests by intent shows escalation that hit counts hide.",
+                "A honeypot's own settings can create misleading events, such as logins that appear to succeed.",
+                "A small tool you understand can teach more than deploying a large platform.",
+                "Disabling Telnet, changing default passwords and keeping management pages off the internet remove the most common targets."
+            ],
+            "terms": [
+            ],
+            "title": "How One Script Turned Thousands of Honeypot Events Into Attack Observations [Guest Diary]",
+            "topic": "Security",
+            "url": "https://isc.sans.edu/diary/How+One+Script+Turned+Thousands+of+Honeypot+Events+Into+Attack+Observations+Guest+Diary/33644/",
+            "why": "A beginner shows how a small analysis tool and full, untruncated logs turn honeypot noise into conclusions about attacker intent."
+        },
+        {
+            "category": "Malware",
+            "level": "Senior",
+            "popularity": "Highlighted in Malware Patrol's Security Signals roundup; no vote count seen",
+            "practice": [
+                "Run an ARM Linux system in an emulator you control and observe how process masquerading and a watchdog child look in the process list.",
+                "Practice static analysis on a harmless cross-compiled ARM binary you built yourself, then compare your conclusions with the source.",
+                "Write network detection ideas for IoT devices that suddenly use DNS over HTTPS or open new TLS listeners, and test them on traffic from your own lab.",
+                "Read the public Sekoia research on PolarEdge and list which traits are stable across builds and which are device specific.",
+                "Inventory the cameras and recorders on your own network and check firmware versions, passwords and internet exposure."
+            ],
+            "questions": [
+                {
+                    "answer": "It shares markers, string obfuscation, command-line options and code section names with the previously documented build for QNAP devices.",
+                    "question": "How was the sample attributed to PolarEdge?"
+                },
+                {
+                    "answer": "Internet scan services could search for it, which gave an estimate of infected devices, their location and growth over time.",
+                    "question": "Why was the shared TLS certificate so useful?"
+                },
+                {
+                    "answer": "It resolves names over HTTPS through public resolvers, so the queries look like normal encrypted web traffic.",
+                    "question": "Why can ordinary DNS logs miss this implant's server lookups?"
+                },
+                {
+                    "answer": "How devices are first compromised, what the local service receiving redirected traffic does, and how the implant behaves at run time.",
+                    "question": "What did the analysis not establish?"
+                }
+            ],
+            "source": "rogueauthority.org",
+            "summary": "The post analyzes an ARM Linux implant built for Uniview cameras and recorders. According to the site, the analysis and write-up were produced by Claude running as an agent on a malware analysis virtual machine, using static tools only; the sample was not executed and no live servers were contacted. It was matched to the PolarEdge family previously documented on QNAP devices through shared markers, string obfuscation, command-line switches and section names.\n\nThe implant keeps a lightly obfuscated configuration appended to the executable. It kills processes that could reboot or administer the device, disguises its own process names, relaunches itself and repeatedly restores the firewall rules that keep its port open. It reports its port and a per-device password to its servers periodically over HTTPS, resolves their names through DNS over HTTPS, and runs its own TLS listener that lets an operator run commands.\n\nA TLS certificate shared across infections made scanning possible: the count of devices presenting it grew from about 16,000 in mid November to about 24,700 on December 21, mostly in South Korea. The initial access route remains unknown, and one local component the implant redirects traffic to was not obtained.",
+            "tags": [
+                "IoT",
+                "botnet",
+                "static analysis"
+            ],
+            "takeaways": [
+                "A certificate shared by every infected device is a strong fingerprint for measuring a botnet from outside.",
+                "Killing reboot and administration tools turns ordinary recovery steps into dead ends.",
+                "Per-device passwords reported back by beacon let operators avoid storing a list in the binary.",
+                "DNS over HTTPS hides server name lookups from classic DNS monitoring.",
+                "On an IoT device, an unexpected TLS listener on a high port or unexplained firewall redirects deserve investigation.",
+                "Recovery means reflashing vendor firmware and changing passwords, because a restart does not clear the infection.",
+                "Static analysis alone leaves real gaps, and a good report names them.",
+                "AI-assisted analysis output should be checked against the evidence like any other analyst's work."
+            ],
+            "terms": [
+            ],
+            "title": "The camera that won't reboot: PolarEdge on Uniview devices",
+            "topic": "Security",
+            "url": "https://rogueauthority.org/polaredge-uniview-camera-backdoor",
+            "why": "A thorough static analysis of an embedded backdoor that connects binary internals to internet-wide scan data and states clearly what was not verified."
+        },
+        {
+            "category": "Web",
+            "level": "Middle",
+            "popularity": "Fresh Trail of Bits research published December 22; no vote count seen",
+            "practice": [
+                "In a Linux virtual machine you own, read the documentation for namespaces and Bubblewrap and make a table of which resource each isolation option covers.",
+                "Build two sandboxes for your own harmless test programs and check which kernel resources they can both see before and after tightening the configuration.",
+                "Review the sandbox or container settings of a service you run and write down every shared resource with the reason it is shared.",
+                "Turn that list into an automated isolation test for your own environment so a configuration change cannot silently weaken it."
+            ],
+            "questions": [
+                {
+                    "answer": "The sandbox launch configuration did not unshare the IPC namespace, so separate sessions shared System V IPC objects.",
+                    "question": "What was the root cause?"
+                },
+                {
+                    "answer": "Reading data across user sessions was shown; access to the host or higher privileges was not.",
+                    "question": "What was and was not demonstrated?"
+                },
+                {
+                    "answer": "It establishes that proofs are correct and says nothing about the security of the environment that executes user code.",
+                    "question": "Why does Lean's proof checking not protect against this?"
+                }
+            ],
+            "source": "blog.trailofbits.com (Claire Wang)",
+            "summary": "Trail of Bits found that sessions of the Lean browser editor were not fully isolated from each other. The server starts a Bubblewrap sandbox with a Lean language server for each session, but the launch configuration did not give each sandbox its own IPC namespace. As a result, one user's session could read System V message queue data created by another's.\n\nThe researchers demonstrated access across sessions only, not host compromise or privilege escalation. Lean fixed it by adding the missing isolation option, a month before publication.\n\nThe bug came out of a one-week campaign for the Lean Focused Research Organization in which the team used OpenAI models to search Lean and its infrastructure. It also surfaced correctness and robustness bugs in the standard library, runtime, build tool and an external proof checker.",
+            "tags": [
+                "sandbox",
+                "Linux namespaces",
+                "isolation"
+            ],
+            "takeaways": [
+                "A sandbox is only as strong as the list of things it is told not to share.",
+                "Linux namespaces are opt-in per resource type, so isolating processes does not automatically isolate inter-process communication.",
+                "Verifying a proof and safely running the code that contains it are separate guarantees.",
+                "State what sessions may share, then test that they cannot reach anything else.",
+                "Cross-tenant exposure is a serious failure even without any access to the host.",
+                "Tooling around a trusted core needs its own security review."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-233",
+                    "kind": "pattern",
+                    "name": "Privilege Escalation",
+                    "text": "An adversary exploits a weakness enabling them to elevate their privilege and perform an action that they are not supposed to be authorized to perform.",
+                    "url": "https://capec.mitre.org/data/definitions/233.html"
+                },
+                {
+                    "id": "T1559",
+                    "kind": "technique",
+                    "name": "Inter-Process Communication",
+                    "text": "Adversaries may abuse inter-process communication (IPC) mechanisms for local code or command execution. IPC is typically used by processes to share data, communicate with each other, or synchronize execution. IPC is also commonly used to avoid situations such as deadlocks, which occur when processes are stuck in a cyclic waiting pattern.",
+                    "url": "https://attack.mitre.org/techniques/T1559"
+                }
+            ],
+            "title": "Escaping the Lean web editor's sandbox",
+            "topic": "Security",
+            "url": "https://blog.trailofbits.com/2026/12/22/escaping-the-lean-web-editors-sandbox/",
+            "why": "A compact lesson in how one missing isolation setting breaks the boundary between users of a hosted code-running service."
+        },
+        {
+            "category": "Web",
+            "level": "Middle",
+            "popularity": "Newest PortSwigger Research article (December 22); no vote count seen",
+            "practice": [
+                "Work through the cross-site scripting labs on the PortSwigger Web Security Academy, noting why each filter fails.",
+                "Read the JavaScript specification or MDN pages on type conversion and explicit resource management, and explain in your own words when the language calls code implicitly.",
+                "Build a small local page with a naive character filter, then replace it with context-aware encoding and compare what each approach has to anticipate.",
+                "Add a strict Content Security Policy to your own test application and study the violation reports it produces."
+            ],
+            "questions": [
+                {
+                    "answer": "To call a function with an argument under strict character restrictions, using as few characters as possible.",
+                    "question": "What was the goal of the exercise?"
+                },
+                {
+                    "answer": "They relied on encoding to reintroduce parentheses, which violated the rules of the challenge.",
+                    "question": "Why were some shorter AI candidates rejected?"
+                },
+                {
+                    "answer": "Blocking characters is fragile; untrusted data should be encoded for its context and script execution restricted by policy.",
+                    "question": "What should a defender conclude?"
+                },
+                {
+                    "answer": "Setting and tightening constraints, spotting unneeded parts and verifying behavior in a browser.",
+                    "question": "What was the human's role alongside the models?"
+                }
+            ],
+            "source": "portswigger.net (Gareth Heyes)",
+            "summary": "Gareth Heyes set a puzzle: run a JavaScript function with an argument in an injection context while forbidding parentheses, spaces, quotes, backticks, square brackets and arrow functions. The aim was to find new techniques and then make the result as short as possible.\n\nOne assistant proposed ideas based on newer language features and on changing object prototypes. Heyes kept tightening the rules and removing parts that turned out to be unnecessary. When that assistant hit its safeguards, he moved the best candidate to Claude Code, which shortened it further and checked it in a real browser.\n\nThe result went from 127 characters to 66. Some shorter suggestions were rejected because they smuggled the banned characters back in through encoding, which broke the rules.",
+            "tags": [
+                "XSS",
+                "JavaScript",
+                "AI-assisted research"
+            ],
+            "takeaways": [
+                "JavaScript offers many indirect ways to invoke behavior, so filtering particular characters does not reliably stop script execution.",
+                "Context-aware output encoding and a strong Content Security Policy are sturdier defenses than blocklists.",
+                "Implicit type conversions and event handling can run code without an obvious function call.",
+                "New language features widen the space that filters must anticipate.",
+                "Clear, strict rules let you judge AI suggestions instead of accepting them.",
+                "A candidate only counts once it has been confirmed in a real browser.",
+                "Removing steps one at a time is a good way to learn which mechanism actually does the work."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-116",
+                    "kind": "weakness",
+                    "name": "Output Sanitization",
+                    "text": "The product prepares a structured message for communication with another component, but encoding or escaping of the data is either missing or done incorrectly. As a result, the intended structure of the message is not preserved.",
+                    "url": "https://cwe.mitre.org/data/definitions/116.html"
+                },
+                {
+                    "id": "CWE-79",
+                    "kind": "weakness",
+                    "name": "Cross-site Scripting",
+                    "text": "The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.",
+                    "url": "https://cwe.mitre.org/data/definitions/79.html"
+                }
+            ],
+            "title": "XSS golfing with AI",
+            "topic": "Security",
+            "url": "https://portswigger.net/research/xss-golfing-with-ai",
+            "why": "It shows why blocklists of characters are a weak XSS defense, and how a researcher steered and verified AI models on a tightly constrained problem."
+        },
+        {
+            "category": "Other",
+            "level": "Senior",
+            "popularity": "Hacker News · 16 points",
+            "practice": [
+                "Use a software TPM in a virtual machine you own to explore sealing a secret to system state and observe what happens after the state changes.",
+                "Read an introduction to remote attestation such as the IETF RATS architecture and map its roles onto the blog design in the article.",
+                "Draw the trust chain the author's server should have verified and mark which link was missing.",
+                "Design on paper how an application update could keep access to sealed data without weakening the code identity check."
+            ],
+            "questions": [
+                {
+                    "answer": "Anyone could produce a valid-looking signature with their own key, so the server could not know the quote came from trusted hardware.",
+                    "question": "Why was accepting any signing key a major gap?"
+                },
+                {
+                    "answer": "The sealing function accepts only small secrets, so the content is encrypted separately and only the key is sealed.",
+                    "question": "Why did the agent seal an encryption key instead of the posts?"
+                },
+                {
+                    "answer": "Its hash changed, so it could no longer unseal the previously protected key.",
+                    "question": "What happened when the reader agent was rebuilt?"
+                },
+                {
+                    "answer": "It ties the quote to one server request, so a captured quote cannot be submitted again.",
+                    "question": "What role does the nonce play in an attested comment?"
+                }
+            ],
+            "source": "strangequery.com (jasonw)",
+            "summary": "The author revived Microsoft's 2003 Palladium (NGSCB) design in an emulated Longhorn build and wrote new trusted agents for it, to test whether it could support a blog with attested comments, subscriber-only posts and offline reading. Getting there required working around a silent display failure and cross-compiling the agents from a modern Mac.\n\nAll three features worked in some form. Comments carried a signed quote bound to the agent's hash and a server nonce, so a modified agent was rejected. For offline reading the agent encrypted the posts and sealed only the small key, which a rebuilt agent with a different hash could not recover.\n\nThere is a large caveat: the build had no TPM or certificate chain, so the server accepted any signing key, which the author acknowledges. Attempts to show images or video in the trusted window failed, and a second part is promised on the deeper problems.",
+            "tags": [
+                "trusted computing",
+                "attestation",
+                "retrocomputing"
+            ],
+            "takeaways": [
+                "Attestation proves something only if the signing key chains back to a root the verifier trusts.",
+                "Binding a quote to a code hash lets a server tell an unmodified client from an altered one.",
+                "A server-supplied nonce prevents an old quote from being replayed.",
+                "Sealed storage with tight size limits is normally used to protect a key that encrypts the larger data.",
+                "Sealing to code identity means that even a legitimate rebuild loses access unless updates are planned for.",
+                "A trusted execution design also needs a usable trusted interface and media support to carry real products."
+            ],
+            "terms": [
+            ],
+            "title": "New samples for Microsoft Palladium 23 years too late",
+            "topic": "Other",
+            "url": "https://strangequery.com/jasonw/palladium/",
+            "why": "Running a long-abandoned trusted computing design makes today's ideas of attestation and sealed storage concrete, including what goes wrong without a hardware root of trust."
+        }
+    ]
+}
