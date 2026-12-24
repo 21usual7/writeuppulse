@@ -1,0 +1,283 @@
+{
+    "date": "2026-12-24",
+    "generatedAt": "2026-12-24T08:35:10",
+    "items": [
+        {
+            "category": "Malware",
+            "level": "Senior",
+            "popularity": "Published 23 December; no vote count seen, already indexed by threat-intel aggregators",
+            "practice": [
+                "On a Windows virtual machine you own, install Sysmon and review which signed executables load DLLs from user-writable folders.",
+                "List the services in the netsvcs group on your own test machine and write down how you would spot an unfamiliar or unregistered one.",
+                "Map each stage described in the article to MITRE ATT&CK techniques and note which log source would reveal it.",
+                "Draft, in plain language, detection logic for a service host process making regular outbound HTTPS requests, then check it against your own lab telemetry for false positives.",
+                "Read public documentation on browser App-Bound Encryption and summarize what it protects against and what it does not."
+            ],
+            "questions": [
+                {
+                    "answer": "Cryptography, compression, transport, configuration storage and evasion changed; the command set and output formats stayed the same.",
+                    "question": "What changed and what stayed the same in the new BLINDINGCAN?"
+                },
+                {
+                    "answer": "No child processes appear for reconnaissance or administration, so process-creation logging misses that activity.",
+                    "question": "Why does reimplementing Windows utilities inside the backdoor matter to defenders?"
+                },
+                {
+                    "answer": "The malicious DLL forwards the exported functions to the genuine system library while also running the payload.",
+                    "question": "How does a sideloading foothold avoid breaking the signed host program?"
+                },
+                {
+                    "answer": "The initial access vector, the first service setup, and the payloads of two of the three sideloading footholds.",
+                    "question": "Which parts of the chain remain unknown?"
+                }
+            ],
+            "source": "Gen Threat Labs (gendigital.com)",
+            "summary": "Gen Threat Labs reconstructed a November 2026 Lazarus intrusion on a machine in Japan. A service loaded a small stager, which fetched a new BLINDINGCAN backdoor into the same service process; the backdoor then wrote every later tool to disk, including proxy-DLL sideloading loaders, a keylogger still being developed, and browser credential tools. The initial access vector was not observed.\n\nThe backdoor was rewritten from scratch: key exchange, cipher, compression, HTTP library and configuration storage all changed, while the command set and output formats stayed compatible with the operators' earlier tooling. It uses indirect system calls and reimplements about two dozen Windows utilities internally, so administrative work does not create new processes.\n\nA detection built on the new loaders then found related infections on a second Japanese machine and on one in the Philippines.",
+            "tags": [
+                "Lazarus",
+                "DLL sideloading",
+                "threat intelligence"
+            ],
+            "takeaways": [
+                "A rewrite can replace all the internals while keeping the operator-facing commands, so command behaviour is a more durable fingerprint than crypto or libraries.",
+                "Built-in versions of common admin tools defeat detections that depend on process creation events.",
+                "Indirect system calls make the call appear to originate inside ntdll, weakening return-address checks.",
+                "A proxy DLL next to a legitimately signed Microsoft executable forwards the real exports, so the host keeps working and looks normal.",
+                "Payload and configuration files were disguised as ordinary system data such as code page tables and thumbnail caches.",
+                "App-Bound Encryption in browsers can still be undone by code running inside the browser process that asks the browser's own elevation service.",
+                "Turning a new loader family into a detection can surface further victims."
+            ],
+            "terms": [
+            ],
+            "title": "An almost complete Lazarus attack chain: new Sideloading, rewritten BLINDINGCAN, & Plugins",
+            "topic": "Security",
+            "url": "https://www.gendigital.com/blog/insights/research/lazarus-blindingcan-attack-chain",
+            "why": "A rare near-complete view of one intrusion, showing what a mature actor rewrites and what it deliberately keeps stable."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "Hacker News · 14 points",
+            "practice": [
+                "Inventory the Node.js versions across your own projects, containers and build pipelines and record which would have been exposed.",
+                "In your own test project, pin the runtime version in the container base image and project manifest, then confirm the running process reports it.",
+                "On a test host you control, write a plain-language alert rule for a web runtime spawning a shell and tune it against normal activity.",
+                "Read the official Node.js advisory and an independent root-cause analysis, then explain in your own words why scope lifetime order matters in a parser."
+            ],
+            "questions": [
+                {
+                    "answer": "The corruption happens during parsing, so by the time the error is caught the process memory is already damaged.",
+                    "question": "Why is wrapping the parse call in error handling not a mitigation?"
+                },
+                {
+                    "answer": "An endpoint that echoes the parsed JSON, the exact official 26.15.0 build, and direct access without a reverse proxy.",
+                    "question": "What conditions did the demonstrated code execution need?"
+                },
+                {
+                    "answer": "A running process keeps using the old binary until it is restarted.",
+                    "question": "Why must processes be restarted after upgrading?"
+                },
+                {
+                    "answer": "Denial of service, since crashing the process is much easier than gaining code execution.",
+                    "question": "Which impact does Microsoft consider the more immediate threat?"
+                }
+            ],
+            "source": "Microsoft Security Blog",
+            "summary": "CVE-2026-143945 is a use-after-free in the JSON parser of the V8 version bundled with Node.js 26. Certain deeply nested, malformed input is rejected with the usual syntax error, but the process carries on with corrupted memory, so catching the exception does not help. The result is at least a crash; a privately reported exploit also achieved code execution under narrow conditions.\n\nThe post lists affected and fixed versions, says Node.js 22 and 24 are not affected, and gives detection signatures, hunting guidance and warning signs. Upgrading is the only complete fix, followed by restarting processes and rebuilding container images. Microsoft had not observed exploitation in customer environments at publication.",
+            "tags": [
+                "Node.js",
+                "V8",
+                "use-after-free"
+            ],
+            "takeaways": [
+                "A handled parse error does not mean the process is safe, because memory is damaged before the exception is thrown.",
+                "Node.js 26 up to 26.15.0 is affected and 26.15.1 fixes it; the older 22 and 24 lines are not affected.",
+                "Check the runtime that is actually running, not only installation records.",
+                "Containers stay vulnerable until images are rebuilt on a fixed base and redeployed.",
+                "A reverse proxy stopped the demonstrated code execution exploit but not the crash.",
+                "Unexplained Node.js crashes with repeated malformed JSON requests deserve investigation.",
+                "Child shells or downloads spawned by a Node.js process are a useful behavioural signal."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-416",
+                    "kind": "weakness",
+                    "name": "Use After Free",
+                    "text": "The product reuses or references memory after it has been freed. At some point afterward, the memory may be allocated again and saved in another pointer, while the original pointer references a location somewhere within the new allocation. Any operations using the original pointer are no longer valid because the memory \"belongs\" to the code that operates on the new pointer.",
+                    "url": "https://cwe.mitre.org/data/definitions/416.html"
+                }
+            ],
+            "title": "Defending against a critical JSON.parse vulnerability in Node.js",
+            "topic": "Security",
+            "url": "https://www.microsoft.com/en-us/security/blog/2026/12/22/defending-against-critical-json-parse-vulnerability-node-js/",
+            "why": "It turns a critical runtime bug into a concrete plan for finding, patching and watching exposed services."
+        },
+        {
+            "category": "Web",
+            "level": "Junior",
+            "popularity": "Hacker News · 37 points",
+            "practice": [
+                "Practice cross-site scripting defence in an intentionally vulnerable lab such as OWASP Juice Shop, focusing on how output encoding stops it.",
+                "For an agent you run yourself, draw a table of every input source, who can write to it, and which tools can run after reading it.",
+                "Review a small project of your own for places where dynamic text is rendered as HTML and replace them with safe text rendering.",
+                "Try the prompt injection training material in a deliberately vulnerable LLM lab and note which defences held."
+            ],
+            "questions": [
+                {
+                    "answer": "The prompt included external sources, not just the user's own notes, so outsiders could inject instructions that ran with powerful tools.",
+                    "question": "Why did the researcher raise the first issue to critical?"
+                },
+                {
+                    "answer": "The title could be influenced by content the model read and was then inserted into the page as HTML without escaping.",
+                    "question": "How could a document title carry a script?"
+                },
+                {
+                    "answer": "Run summaries without tools, remove the instruction to take action, mark external content as untrusted and require confirmation for actions.",
+                    "question": "Which design changes would reduce the prompt injection risk?"
+                }
+            ],
+            "source": "Endor Labs (Peyton Kennedy)",
+            "summary": "Endor Labs found two flaws in Odysseus, a self-hosted AI workspace. In the first, a scheduled check-in task mixed feed entries, calendar events, notes and external tool output into one prompt, told the model to act, and ran it with shell, file and email tools. Anyone able to supply a feed item or calendar invite could plant instructions that ran unattended. It was rated critical.\n\nThe second is a cross-user cross-site scripting bug: document titles, which model output could influence, were inserted into the page as HTML without escaping. Maintainers fixed both in an interim build; the stable release was still affected when the article appeared.",
+            "tags": [
+                "prompt injection",
+                "XSS",
+                "AI agents"
+            ],
+            "takeaways": [
+                "Any text an outsider can write, including calendar invites and feeds, is untrusted input to an agent.",
+                "An unattended agent with full tool access turns prompt injection into a serious host compromise risk.",
+                "Summarizing external content should not require tools at all.",
+                "Model output is untrusted too and must be escaped before it reaches the page.",
+                "One unescaped render path can exist even when the rest of an app escapes correctly.",
+                "Severity depends on who can actually reach the input, which an automated scanner may underestimate."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-1427",
+                    "kind": "weakness",
+                    "name": "Prompt injection",
+                    "text": "The product uses externally-provided data to build prompts provided to large language models (LLMs), but the way these prompts are constructed causes the LLM to fail to distinguish between user-supplied inputs and developer provided system directives.",
+                    "url": "https://cwe.mitre.org/data/definitions/1427.html"
+                },
+                {
+                    "id": "CWE-79",
+                    "kind": "weakness",
+                    "name": "Cross-site Scripting",
+                    "text": "The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.",
+                    "url": "https://cwe.mitre.org/data/definitions/79.html"
+                }
+            ],
+            "title": "Bro, Your AI Is Leaking: We Found Two Security Vulnerabilities in PewDiePie's Odysseus AI Workspace",
+            "topic": "Security",
+            "url": "https://www.endorlabs.com/learn/bro-your-ai-is-leaking-we-found-two-security-vulnerabilities-in-pewdiepies-odysseus-ai-workspace",
+            "why": "Two easy-to-follow bugs show how old input-handling mistakes reappear in AI agent apps."
+        },
+        {
+            "category": "Reverse",
+            "level": "Middle",
+            "popularity": "Hacker News · 47 points",
+            "practice": [
+                "Deploy a tiny contract and a minimal proxy for it on a local test chain, then compare their bytecode in a decompiler.",
+                "Pick a verified open-source contract, decompile its bytecode and list what information was lost compared with the source.",
+                "Solve reversing levels on a smart contract wargame such as Ethernaut, reading bytecode before looking at source.",
+                "Read the specification of minimal proxy contracts and account delegation and explain how each changes which code runs."
+            ],
+            "questions": [
+                {
+                    "answer": "Only about 3.07 million distinct bytecodes needed analysis, each taking a few tens of milliseconds at the median.",
+                    "question": "Why was decompiling tens of millions of contracts feasible on one server?"
+                },
+                {
+                    "answer": "By matching selector and topic hashes against names from verified contracts in Sourcify.",
+                    "question": "How were human-readable function names recovered?"
+                },
+                {
+                    "answer": "It cannot show who controls the keys or how often the guarded functions were used.",
+                    "question": "What can the snapshot not tell us about operator addresses?"
+                }
+            ],
+            "source": "evmole.com",
+            "summary": "The author took a state snapshot from a local Ethereum node and ran the EVMole decompiler over every distinct contract bytecode, about 3.07 million, overnight on a single modest server. Function, event and error names were recovered by matching hashes against verified sources.\n\nThe 81.4 million live contracts collapse into far fewer unique programs: one tiny proxy appears at about 21.6 million addresses, and roughly 52% of contracts link to XEN minting tools. The study also looks at code reuse, the spread of custom errors, delegation targets that trust a single operator address, and bytecodes used to store images.",
+            "tags": [
+                "Ethereum",
+                "decompilation",
+                "bytecode"
+            ],
+            "takeaways": [
+                "Deduplicating by bytecode turns an enormous reverse engineering corpus into a manageable one.",
+                "Counting addresses and counting unique programs give very different pictures of an ecosystem.",
+                "Recovered names depend on matching hashes against known verified source.",
+                "The presence of a call in bytecode does not show that it ever ran.",
+                "Many popular delegation targets gate fund movement on a single operator address.",
+                "Data can be hidden behind a leading halt instruction, readable as storage but never executed.",
+                "Results such as unique counts change with the chosen equivalence rule."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-188",
+                    "kind": "pattern",
+                    "name": "Reverse Engineering",
+                    "text": "An adversary discovers the structure, function, and composition of an object, resource, or system by using a variety of analysis techniques to effectively determine how the analyzed entity was constructed or operates. The goal of reverse engineering is often to duplicate the function, or a part of the function, of an object in order to duplicate or \"back engineer\" some aspect of its functioning.",
+                    "url": "https://capec.mitre.org/data/definitions/188.html"
+                }
+            ],
+            "title": "I decompiled all 81.4M Ethereum contracts: 52% lead to one token",
+            "topic": "Security",
+            "url": "https://evmole.com/every-ethereum-contract-decompiled",
+            "why": "A clear demonstration of large-scale bytecode analysis, including honest limits on what it can prove."
+        },
+        {
+            "category": "OSINT",
+            "level": "Junior",
+            "popularity": "Hacker News · 154 points",
+            "practice": [
+                "Look up the address range of your own internet connection in the public registry and identify the holder and abuse contact.",
+                "Download a public transfer log from one registry and trace the history of one block, noting which claims the data really supports.",
+                "Pick a long-closed organization and follow its network resources using public records only, listing your confidence for each link.",
+                "Read about autonomous system numbers and compare what registry records and public routing views say about one large network."
+            ],
+            "questions": [
+                {
+                    "answer": "The IP address transfer logs published by the five regional internet registries.",
+                    "question": "Which public data made the investigation possible?"
+                },
+                {
+                    "answer": "It went through an asset buyer to SpaceX and is now registered for Starlink.",
+                    "question": "Where did SkyMall's address block end up?"
+                },
+                {
+                    "answer": "It rested on a similar organization name, which does not prove the two records refer to the company in question.",
+                    "question": "Why did the author treat one university match as unreliable?"
+                }
+            ],
+            "source": "quin.fyi",
+            "summary": "Starting from curiosity about Enron's addresses, the author built a small tool that loads IP address transfer logs from all five regional internet registries into a local database and lets you search by address or organization.\n\nIt showed that a firm specializing in leftover bankruptcy assets received blocks from many defunct companies, including SkyMall, whose 2,048 addresses later passed to SpaceX and are now registered for Starlink. The same records trace address moves after airline mergers and retail bankruptcies, with large blocks ending up at Amazon.",
+            "tags": [
+                "IPv4",
+                "internet registries",
+                "public records"
+            ],
+            "takeaways": [
+                "IPv4 blocks are assets that get sold, often during bankruptcy.",
+                "Regional registries publish transfer logs that preserve ownership history.",
+                "Combining all registries in one local database makes cross-company questions easy.",
+                "Following a single intermediary can reveal a whole pattern of acquisitions.",
+                "Name matching can produce false links and should be marked as uncertain.",
+                "Current registration data and historical transfers answer different questions and should both be checked."
+            ],
+            "terms": [
+                {
+                    "id": "T1590.005",
+                    "kind": "technique",
+                    "name": "IP Addresses",
+                    "text": "Adversaries may gather the victim's IP addresses that can be used during targeting. Public IP addresses may be allocated to organizations by block, or a range of sequential addresses. Information about assigned IP addresses may include a variety of details, such as which IP addresses are in use.",
+                    "url": "https://attack.mitre.org/techniques/T1590/005"
+                }
+            ],
+            "title": "What happened to SkyMall's IP addresses?",
+            "topic": "Security",
+            "url": "https://quin.fyi/posts/skymall.html",
+            "why": "A friendly example of answering a real question using only public registry records."
+        }
+    ]
+}
