@@ -1,0 +1,271 @@
+{
+    "date": "2026-12-25",
+    "generatedAt": "2026-12-25T09:38:21",
+    "items": [
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Hacker News · 263 points; Lobsters · 12",
+            "practice": [
+                "Write a threat model for mutual TLS in a small service of your own, marking where the verified key and the displayed identity come from.",
+                "Read the certificate message section of the TLS 1.3 specification and note what it requires about the order and role of the first certificate.",
+                "In a lab you control, generate a few deliberately unusual test certificates and compare which of two open-source parsers accept them.",
+                "Review certificate handling code in an open-source project and check whether any error path continues instead of failing closed.",
+                "On a CTF or training platform, solve a challenge based on parser differentials and describe the disagreement in your own words."
+            ],
+            "questions": [
+                {
+                    "answer": "BoringSSL used the key from the first certificate, but the Apple framework discarded that certificate as malformed and took identity from the next one. Nothing checked that both referred to the same certificate.",
+                    "question": "Why could the attacker's key pass the handshake while the identity belonged to someone else?"
+                },
+                {
+                    "answer": "A parse failure of the certificate at position zero is now fatal for the connection instead of being logged and skipped.",
+                    "question": "What did the fix change?"
+                },
+                {
+                    "answer": "The restriction relies on the identity taken from the certificate, which is exactly what the attacker forges.",
+                    "question": "Why does Contacts Only not protect against this flaw?"
+                },
+                {
+                    "answer": "Key material already stolen from a device stays usable until the validation record expires, and a patched peer accepts it as genuine.",
+                    "question": "Why does patching one device not remove all risk?"
+                }
+            ],
+            "source": "calif.io (Stefan Esser)",
+            "summary": "Calif compared iOS firmware builds and found a single changed function in Apple's glue code around BoringSSL. The old code skipped any peer certificate that failed to parse. If the leaf was skipped, the next certificate in the chain silently took its place. BoringSSL verified the handshake with the key in the first certificate, while the Apple Security framework took identity from whatever survived its stricter parser.\n\nIn AirDrop, an attacker could present a malformed leaf holding their own key, followed by a genuine certificate belonging to another account. The receiver then treated the attacker as the owner's own device and accepted and opened a file automatically, even with Contacts Only enabled. The attacker first needs the victim's certificate and validation record, and the post lists ways to get them. Calif built this into a five-stage zero-click chain on iOS 27.3 and withholds details of the last three stages.\n\niOS 27.3.1 makes a leaf parse failure fatal. Calif also reports that AirDrop key material stolen from a compromised device still works against patched devices until the validation record expires, and mentions a separate unfixed issue it has not detailed.",
+            "tags": [
+                "TLS",
+                "iOS",
+                "zero-click"
+            ],
+            "takeaways": [
+                "When two components parse the same data, any disagreement about what is valid can become a security boundary failure.",
+                "Skipping a bad element in an ordered list is dangerous when position carries meaning, as the leaf position does in a certificate chain.",
+                "A successful TLS handshake proves possession of a key, so the identity must come from the same certificate that supplied that key.",
+                "The older coreTLS code aborted on any parse failure, so the newer code was a regression in fail-closed behaviour.",
+                "Diffing patched and unpatched binaries can lead straight to a root cause when the change is small.",
+                "A one-year identity key that is exportable and outside the Secure Enclave can spread the damage from one hacked device to the others.",
+                "Failed certificate extraction followed by an accepted same-account match in the logs is a concrete detection signal."
+            ],
+            "terms": [
+            ],
+            "title": "AirDrop Me If You Can",
+            "topic": "Security",
+            "url": "https://calif.io/research/airdrop",
+            "why": "It shows how one tolerated parse error between two certificate parsers can turn an authenticated protocol into an identity takeover."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "Hacker News · 485 points; Lobsters · 105",
+            "practice": [
+                "On your own Linux machine or a disposable virtual machine, check which anacron version is installed and compare it with your distribution's security advisory.",
+                "Read the reverted change in the public Debian packaging history and mark each place where a reviewer could have asked why it was needed.",
+                "Draft a detection idea for your own lab that watches for unexpected files in temporary directories being opened by root scheduled services.",
+                "Write a review checklist for patches to privileged daemons, covering new hashing, new file lookups, log suppression and command execution.",
+                "List the services on your test system that run scheduled work as root and note how you would audit each one."
+            ],
+            "questions": [
+                {
+                    "answer": "Anacron 2.3-46 through 2.3-53 as shipped in Debian packages. Check your distribution's security tracker for its own fixed version.",
+                    "question": "Which versions does the report name as affected?"
+                },
+                {
+                    "answer": "Inside an entry of the error message list in the source file that reads the anacron table.",
+                    "question": "Where was the expected payload hash hidden?"
+                },
+                {
+                    "answer": "The code accepts only a payload matching a fixed SHA-256 hash, and that payload has not been observed.",
+                    "question": "Why can defenders not tell what the attacker planned to execute?"
+                },
+                {
+                    "answer": "There is no sign of a coercion campaign, no runtime slowdown that might expose it, and the malicious code was in the repository itself.",
+                    "question": "How does this differ from the xz incident, according to Garrett?"
+                }
+            ],
+            "source": "oss-security (openwall.com)",
+            "summary": "The oss-security report says Google Security found a backdoor while auditing Debian packages, affecting anacron 2.3-46 through 2.3-53. It arrived in a commit that fixed a bug reported by the commit's own author by adding hash checking, and the new code concealed extra behaviour.\n\nAn expected hash was disguised inside the list of error messages. The program looked for a specially named temporary file of one exact size and, if its contents matched the hash, ran them as root through the mailer path, while keeping the related job out of the logs. Only one specific payload is accepted, and it is unknown. The researchers confirmed the mechanism by substituting their own hash.\n\nMatthew Garrett's follow-up (codon.org.uk/~mjg59) argues that lessons from the xz case help little here: there was no sign of a social pressure campaign, the code was in git, and another person reviewed it. He reports that LLM review flagged the patch, and leaves open whether free software should depend on such tools.",
+            "tags": [
+                "supply chain",
+                "Linux",
+                "backdoor"
+            ],
+            "takeaways": [
+                "A backdoor can ride in on a fix for a real bug, which gives reviewers a reason to accept it.",
+                "Data such as error message tables can hide constants that control program behaviour.",
+                "A trigger locked to one exact payload hash means that finding the mechanism does not reveal what the attacker intended to run.",
+                "The described path needs the ability to create a local file, so it is a privilege escalation route and not a direct remote entry.",
+                "Suppressing log entries for a particular job is itself a warning sign worth looking for in code review.",
+                "Having the source in version control and a second reviewer did not prevent the merge.",
+                "Scheduled task daemons run as root, so small changes to them deserve extra scrutiny."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-233",
+                    "kind": "pattern",
+                    "name": "Privilege Escalation",
+                    "text": "An adversary exploits a weakness enabling them to elevate their privilege and perform an action that they are not supposed to be authorized to perform.",
+                    "url": "https://capec.mitre.org/data/definitions/233.html"
+                }
+            ],
+            "title": "backdoor in upstream anacron since Dec 2025",
+            "topic": "Security",
+            "url": "https://www.openwall.com/lists/oss-security/2026/12/24/12",
+            "why": "A fresh, real backdoor that passed review inside an ordinary-looking bug fix, with a mechanism small enough to study."
+        },
+        {
+            "category": "Crypto",
+            "level": "Senior",
+            "popularity": "Hacker News · 120 points",
+            "practice": [
+                "Pick one note from the public repository and write in plain words what its theorem says, then compare that with its title.",
+                "Work through an introductory Lean tutorial and deliberately prove a true statement about a badly chosen definition to see how this happens.",
+                "Take a textbook security reduction and calculate how its bound behaves at several realistic query counts.",
+                "On your own machine, read about statistical timing analysis and measure whether a small routine you wrote behaves differently across inputs.",
+                "Solve a few reduction or provable-security exercises from an open cryptography course."
+            ],
+            "questions": [
+                {
+                    "answer": "That the stated conclusion follows from the stated definitions and assumptions. It does not show that they are adequate or realistic.",
+                    "question": "What does a passing Lean proof actually establish?"
+                },
+                {
+                    "answer": "The proof reasons about an idealized processor, while real chips have behaviour the model leaves out.",
+                    "question": "Why can a constant-time proof coexist with a real timing leak?"
+                },
+                {
+                    "answer": "At realistic numbers of queries or logins, the bound no longer limits the attacker's chance of success in any meaningful way.",
+                    "question": "What makes a security bound vacuous?"
+                },
+                {
+                    "answer": "The exact theorem statement, its assumptions, the model of the attacker and hardware, and whether it covers the implementation.",
+                    "question": "What should you check first when a title claims something is formally proved secure?"
+                }
+            ],
+            "source": "symbolic.software (Symbolic Software)",
+            "summary": "Symbolic Software, an applied cryptography consultancy, reviewed a release of 222 cryptography and mathematics notes from Anthropic, most with Lean 4 formalizations. The authors argue that many results labelled as proved do not establish the security properties their titles suggest, and they walk through ten cases.\n\nThe problems they describe include reductions so loose that they give no practical guarantee, a property assumed instead of proved, constant-time proofs built on an idealized processor that hardware tests contradict, a construction that never runs the function it is named after, and formal models that use different cost assumptions from the paper or do not cover the shipped code.\n\nTheir conclusion is that AI-assisted formalization is useful for well-scoped mathematics, but deciding whether definitions, assumptions and bounds mean anything still takes cryptographic judgment. This is the reviewers' assessment, so read it alongside the original notes.",
+            "tags": [
+                "formal verification",
+                "Lean",
+                "post-quantum"
+            ],
+            "takeaways": [
+                "A proof checker confirms that conclusions follow from definitions, not that the definitions describe reality.",
+                "A security reduction that costs more than attacking the underlying problem gives no useful guarantee.",
+                "Bounds must be evaluated at real parameter sizes, because they can become meaningless after a modest number of uses.",
+                "Constant-time proofs are only as good as their processor model, and real hardware can still leak.",
+                "If the key property is assumed, the theorem has not shown it.",
+                "A verified model says nothing about shipped code unless the two are formally connected.",
+                "Releasing many dense results at once makes claims travel faster than they can be checked."
+            ],
+            "terms": [
+            ],
+            "title": "Making sense of Anthropic's crypto dump",
+            "topic": "Security",
+            "url": "https://symbolic.software/blog/2026-12-23-anthropic-crypto-dump/",
+            "why": "A sharp lesson in the gap between a machine-checked proof and an actual security guarantee."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "Lobsters · 31",
+            "practice": [
+                "On your own laptop or a virtual machine with a software TPM, set up a hardware-bound test key and use it to log in to a server you own.",
+                "Copy the test key files to a second machine you control and observe that authentication fails.",
+                "Write a small threat table comparing a plain key file, a passphrase-protected file, a TPM-bound key and a hardware token.",
+                "Practise recovery by removing access for the TPM key on your test server and getting back in with a backup key."
+            ],
+            "questions": [
+                {
+                    "answer": "Each key depends on the specific laptop's TPM, so the copied files cannot be used elsewhere.",
+                    "question": "Why is a leaked SSH directory less harmful with this setup?"
+                },
+                {
+                    "answer": "It stops someone who has the laptop and can read its storage from using the key without knowing the secret.",
+                    "question": "What extra protection does the passphrase add?"
+                },
+                {
+                    "answer": "Malicious software in your own session could still request signatures while the key is available.",
+                    "question": "What does hardware binding not necessarily prevent?"
+                },
+                {
+                    "answer": "A recovery path, such as a second key registered on each system.",
+                    "question": "What should you plan before relying on such a key?"
+                }
+            ],
+            "source": "mkir.ch",
+            "summary": "The author had used passwordless SSH keys for years and wanted stronger protection without buying a hardware security key. The post shows how to set up Foxboron's ssh-tpm-agent on Linux so that each key is created inside the laptop's Trusted Platform Module and can only be used on that machine.\n\nThe setup covers giving the user access to the TPM device, running the agent as a user service, pointing the SSH client at it, and protecting the key with a passphrase, including a variant for headless machines. Copying the SSH directory is then no longer enough to use the key elsewhere. The author notes some rough edges, such as occasionally restarting the agent, and chose the P-384 curve while expecting to change algorithms again before 2030.",
+            "tags": [
+                "SSH",
+                "TPM",
+                "hardening"
+            ],
+            "takeaways": [
+                "A TPM-bound key file is useless on another machine, so copying it does not copy your access.",
+                "Hardware binding protects against key theft, while a passphrase or PIN addresses misuse by someone holding the machine.",
+                "The agent sits between the SSH client and the TPM, so the client must be told which agent to use.",
+                "Desktop environments may start their own SSH agent and override the one you configured.",
+                "As general reasoning beyond the post, software running as your user may still ask a loaded agent to sign, even though it cannot export the key.",
+                "A hardware-bound key cannot be moved, so keep a second way into every system in case the laptop is lost or fails.",
+                "P-384 is not post-quantum, so expect to rotate these keys again later."
+            ],
+            "terms": [
+            ],
+            "title": "Lock SSH keys to your laptop by using its Trusted Platform Module",
+            "topic": "Other",
+            "url": "https://mkir.ch/2026-12-23/ssh-keys-with-tpm.html",
+            "why": "A short, approachable way to learn what hardware-bound keys protect against using a chip many laptops already have."
+        },
+        {
+            "category": "Web",
+            "level": "Junior",
+            "popularity": "Lobsters · 121",
+            "practice": [
+                "Read the message framing sections of the HTTP/1.1 specification and summarize how a server decides where a request body ends.",
+                "Pick a closed issue in an open-source HTTP library and judge for yourself whether it was a security problem or an ordinary bug, giving reasons.",
+                "Write a one-page report template that requires impact, affected version, a specification reference and a duplicate search.",
+                "Review a small pull request in an open-source project you use and note what you had to read to feel confident about it."
+            ],
+            "questions": [
+                {
+                    "answer": "One out of 86, with 29 more resulting in ordinary bug fixes.",
+                    "question": "How many of the 2026 reports became advisories?"
+                },
+                {
+                    "answer": "Each needs careful reading of code, specifications and history, followed by a written explanation.",
+                    "question": "Why do incorrect reports still cost a lot of time?"
+                },
+                {
+                    "answer": "Regular human code review, which also builds the trust needed for handling sensitive reports.",
+                    "question": "What kind of help does McArthur suggest to volunteers first?"
+                },
+                {
+                    "answer": "An ordinary fix ships in the next regular release, while a security fix is merged once checks pass and released promptly.",
+                    "question": "What happens differently for a real security fix compared with an ordinary bug?"
+                }
+            ],
+            "source": "seanmonstar.com (Sean McArthur)",
+            "summary": "Sean McArthur, maintainer of the Rust HTTP library hyper, describes a sharp rise in security reports. The project used to receive fewer than ten a year, and in November 2026 it averaged more than one a day. Of 86 reports filed in 2026 so far, one became an advisory, 29 led to ordinary bug fixes and the rest were closed as incorrect.\n\nNearly all reports are written by language models. They are long, often duplicated, rarely followed up and usually propose shallow fixes, yet each one still needs checking against code, specifications and history. McArthur declines outside triage help for now, suggests helping with ordinary code review instead, and notes that sponsorship has not grown with the workload. None of the bugs found was catastrophic.",
+            "tags": [
+                "HTTP",
+                "open source",
+                "disclosure"
+            ],
+            "takeaways": [
+                "A report can point at a real bug without being a security vulnerability.",
+                "Verification cost falls on the maintainer however quickly a report was generated.",
+                "Checking an HTTP behaviour claim often means reading the specification and the project history, not only the code.",
+                "Real advisories add private coordination, a concise public write-up and a fast release on top of the fix.",
+                "A good report is short, checked by its author, searched for duplicates and followed up.",
+                "Trust has to be built before someone can help with sensitive reports.",
+                "Keeping dependencies up to date remains the practical step for users."
+            ],
+            "terms": [
+            ],
+            "title": "The Rising Cost of Securing hyper",
+            "topic": "Security",
+            "url": "https://seanmonstar.com/blog/rising-cost-of-hyper-security/",
+            "why": "Real numbers from the maintainer of a widely used HTTP library on what AI-generated vulnerability reports cost and yield."
+        }
+    ]
+}
