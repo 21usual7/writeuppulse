@@ -1,0 +1,287 @@
+{
+    "date": "2026-12-26",
+    "generatedAt": "2026-12-26T09:45:12",
+    "items": [
+        {
+            "category": "Blue Team",
+            "level": "Junior",
+            "popularity": "Hacker News · 562 points (resurfaced December 25; the incident itself dates to late October)",
+            "practice": [
+                "In a virtual machine you own, list every user and system service and explain which package or configuration created each one.",
+                "Create a harmless scheduled user service in your own test machine, then find it again using only logs and service listings.",
+                "Set up file integrity monitoring on a lab machine, make a few changes, and review what it reports.",
+                "Write an incident timeline from the thread, separating confirmed facts from hypotheses.",
+                "Solve a beginner Linux forensics room about persistence on a training platform."
+            ],
+            "questions": [
+                {
+                    "answer": "They were not managed by the user's declarative configuration, yet they presented themselves as part of the Nix tooling.",
+                    "question": "What made the nix-update units suspicious on this system?"
+                },
+                {
+                    "answer": "It resolved a domain on each attempt, connected over port 443 with certificate verification disabled, exchanged small amounts of data, and retried on a timer.",
+                    "question": "What did tracing the binary reveal about its network behavior?"
+                },
+                {
+                    "answer": "Its activity predated the suspected install window, so the timeline built around the first binary was incomplete.",
+                    "question": "Why did the discovery about the fwupd unit matter?"
+                },
+                {
+                    "answer": "No. AI proxy services, a packaging session and third-party inputs were suspected, but none was confirmed.",
+                    "question": "Was the initial access vector established?"
+                }
+            ],
+            "source": "discourse.nixos.org (yueyinqiu and community)",
+            "summary": "The author found a 12 MB Go binary in their home directory, started by user-level systemd service and timer units named to look like a Nix updater. None of these were declared in their configuration. An AI-assisted analysis described it as an obfuscated, customized build of the ligolo-ng tunneling tool with remote execution and port forwarding.\n\nTracing its system calls showed it resolving a domain, connecting on port 443 without verifying the certificate, exchanging a few hundred bytes, and retrying at intervals of about 300 seconds. The community helped check configuration history, third-party package sources, logs and antivirus verdicts. ClamAV reported nothing, while several other engines flagged the file.\n\nA later update found that a service posing as fwupd was also malicious and had been active earlier than the first suspected install window. The entry point was never identified. The author rotated keys, enabled auditing, preserved the binary and later reinstalled.",
+            "tags": [
+                "incident-response",
+                "linux",
+                "persistence"
+            ],
+            "takeaways": [
+                "On a declaratively managed system, a service that the configuration did not create is a strong warning sign.",
+                "Persistence does not need root: user-level services and timers are enough to run code repeatedly.",
+                "Familiar names such as an updater or firmware service are cheap camouflage.",
+                "A clean result from one antivirus engine does not show that a file is safe.",
+                "The first suspicious timestamp you find may not be the start of the compromise.",
+                "Preserve the artifact and logs before cleaning, so the entry point can still be investigated.",
+                "If the entry point is unknown, assume secrets were exposed and rotate them."
+            ],
+            "terms": [
+            ],
+            "title": "Found a backdoor on my NixOS laptop disguised as a 'nix-update' service?",
+            "topic": "Security",
+            "url": "https://discourse.nixos.org/t/found-a-backdoor-on-my-nixos-laptop-disguised-as-a-nix-update-service/80793",
+            "why": "A real, unfinished incident investigation that shows how to notice persistence, check what manages a service, and reason when the entry point stays unknown."
+        },
+        {
+            "category": "Web",
+            "level": "Middle",
+            "popularity": "PortSwigger Research, published December 17; no community score observed",
+            "practice": [
+                "Solve the response header injection, CRLF and cache poisoning labs on an intentionally vulnerable training platform.",
+                "Read the specification for Network Error Logging and note how a site can clear a stored policy.",
+                "On a local test site you own, enable a report-only content security policy and inspect what the reports contain.",
+                "Review a small application of your own for places where user input reaches response headers, and write down the validation each needs.",
+                "Use browser developer tools on your test site to observe how compression and content type headers affect rendering."
+            ],
+            "questions": [
+                {
+                    "answer": "Escaping protects the bytes the server sends, but the browser parses the decompressed result, which can contain characters that never appeared in those bytes.",
+                    "question": "Why can injected Content-Encoding bypass HTML escaping?"
+                },
+                {
+                    "answer": "The browser stores it for the origin and keeps reporting requests, including query strings, long after the vulnerable response.",
+                    "question": "Why is a Network Error Logging policy especially dangerous?"
+                },
+                {
+                    "answer": "If query parameters are ignored for caching, the poisoned response is served for later visits to that path.",
+                    "question": "How can cache key behavior turn reflected XSS into stored XSS?"
+                },
+                {
+                    "answer": "No. The page keeps working, which makes the data leak hard to notice.",
+                    "question": "Do report-only policies block anything?"
+                }
+            ],
+            "source": "portswigger.net (Gareth Heyes)",
+            "summary": "Gareth Heyes examines what an attacker can make a browser do with a single injected response header. Quick wins include browser-specific parsing and header behaviors: CSS added through the Link header in Firefox, session fixation using Clear-Site-Data in Safari, and cache key manipulation with No-Vary-Search in Chrome that can turn a reflected XSS into a stored one.\n\nReporting features are a second avenue. Report-only policies can send script samples, DOM sink values or requested URLs to an outside endpoint without breaking the page. Network Error Logging is the most durable: one response can install a logging policy that keeps reporting full URLs for the whole origin across restarts.\n\nThe deepest part injects a compression encoding header, so the browser decompresses a body that was correctly escaped. Because escaping applied to the compressed bytes, carefully constructed input can survive it and still decode into script. The technique depends on the body's prefix and is not universal.",
+            "tags": [
+                "header-injection",
+                "browser-security",
+                "xss"
+            ],
+            "takeaways": [
+                "The impact of header injection depends on what browsers will do with a header, not only on response splitting.",
+                "Headers that change caching can make a one-off reflected bug persist.",
+                "Report-only security policies still send data, so whoever controls the reporting endpoint learns things.",
+                "Network Error Logging policies outlive the response that set them and cover the whole origin.",
+                "Changing Content-Encoding changes how bytes are interpreted after the server has already escaped them.",
+                "Lenient decoders that ignore checksums and truncation widen the attack surface.",
+                "Defenders should reject line breaks and control which header names and values user input can reach."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-591",
+                    "kind": "pattern",
+                    "name": "Reflected XSS",
+                    "text": "This type of attack is a form of Cross-Site Scripting (XSS) where a malicious script is \"reflected\" off a vulnerable web application and then executed by a victim's browser. The process starts with an adversary delivering a malicious script to a victim and convincing the victim to send the script to the vulnerable web application.",
+                    "url": "https://capec.mitre.org/data/definitions/591.html"
+                },
+                {
+                    "id": "CWE-384",
+                    "kind": "weakness",
+                    "name": "Session Fixation",
+                    "text": "Authenticating a user, or otherwise establishing a new user session, without invalidating any existing session identifier gives an attacker the opportunity to steal authenticated sessions.",
+                    "url": "https://cwe.mitre.org/data/definitions/384.html"
+                }
+            ],
+            "title": "What damage can you do with response header injection?",
+            "topic": "Security",
+            "url": "https://portswigger.net/research/response-header-injection",
+            "why": "It shows that a bug often rated low can leak data, persist in the browser and even defeat HTML escaping."
+        },
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Hacker News · 43 points; Ars Technica coverage · 12 points",
+            "practice": [
+                "Read the upstream fix and the earlier 2023 fix side by side and explain in your own words what each one guarantees.",
+                "Draw the ring of slots on paper and walk through how the cursor moves during copying, splicing and cloning.",
+                "Study the Linux documentation on kernel TLS, splice and the page cache.",
+                "In a disposable virtual machine of your own, check which kernel version you run and whether the TLS module is loaded, then update and compare.",
+                "Implement a small ring buffer as a learning exercise and write tests that state its cursor invariants."
+            ],
+            "questions": [
+                {
+                    "answer": "The send path relies on a ring cursor left by a previous operation, which can point to an empty slot and let copying wrap into a file-backed page.",
+                    "question": "What is the core mistake that allows the write?"
+                },
+                {
+                    "answer": "Only the cached copy in memory is changed and it is never marked for writing back to disk.",
+                    "question": "Why does a reboot restore the modified file?"
+                },
+                {
+                    "answer": "It moved the cursor after a splice, closing the direct write, but left the wrap-around path through cloning.",
+                    "question": "Why was the 2023 fix insufficient?"
+                },
+                {
+                    "answer": "It sets the cursor deliberately before cloning, based on whether data already exists, instead of trusting leftover state.",
+                    "question": "How does the final fix work?"
+                }
+            ],
+            "source": "agus.red (Juan Agustin Niccolini)",
+            "summary": "The flaw is in the Linux kernel TLS module, which builds each record in a ring of buffer slots and keeps a cursor saying where the next data goes. The send path trusted that cursor without checking it. Splicing adds file pages by reference, and a shortcut that extends an existing entry could leave the cursor on an empty slot, so copying wrapped around the ring into a cached page of a file the user could only read (CVE-2026-145930).\n\nThe change is made only in memory, so the file on disk looks untouched. The author reports local root on many distributions and, in some configurations, escape from a default container. An earlier 2023 fix had closed the direct write but not the wrap-around path.\n\nAnother researcher, Kyle Zeng, had already posted a patch for the bug. The author argued that a maintainer's alternative did not address the root cause, and the author's own patch was accepted. Fixed stable kernels were released on December 14, 2026.",
+            "tags": [
+                "linux-kernel",
+                "privilege-escalation",
+                "memory-corruption"
+            ],
+            "takeaways": [
+                "The vulnerable arrangement had existed since kernel 4.20 in 2018.",
+                "Zero-copy paths mix memory the user may only read into structures the kernel later writes to.",
+                "A cursor or index that is trusted across operations is an invariant worth checking explicitly.",
+                "Fixing the path shown by one report can leave a sibling path to the same corruption open.",
+                "Page cache corruption leaves no change on disk, so file integrity checks of the stored data can miss it.",
+                "Loadable modules expand the attack surface even on hosts that never intended to use them.",
+                "Blocking the module is a stopgap with side effects, because bonding and kernel TLS depend on it; updating the kernel is the real fix."
+            ],
+            "terms": [
+            ],
+            "title": "Dirty Wrap: any user becomes root through kTLS",
+            "topic": "Security",
+            "url": "https://agus.red/DirtyWrap",
+            "why": "A first-hand account of how a stale cursor in a kernel ring buffer became a write into read-only cached files, including why an earlier fix missed it."
+        },
+        {
+            "category": "Crypto",
+            "level": "Senior",
+            "popularity": "Published December 22; picked up by The Hacker News and a Cloud Security Alliance research note; no community score observed",
+            "practice": [
+                "Read the relevant parts of RFC 4035 and RFC 8198 and mark where the zone boundary check should have been stated.",
+                "Build a local lab with your own authoritative server and validating resolver, sign a test zone, and observe how denial of existence records are returned and cached.",
+                "Compare NSEC and NSEC3 responses in your own test zone and explain what each reveals.",
+                "Model a tiny signed-message protocol in Tamarin or ProVerif and check an authorization property.",
+                "Check the version of any resolver you operate against the fixed releases listed in the article."
+            ],
+            "questions": [
+                {
+                    "answer": "A signed child zone under the targeted parent, and the ability to have the resolver query it.",
+                    "question": "What does the attacker need to control?"
+                },
+                {
+                    "answer": "The resolver combines a cached signature that verifies with a genuine signed denial record, without checking the wildcard stays inside the signer's zone.",
+                    "question": "Why is the forged answer marked authenticated?"
+                },
+                {
+                    "answer": "A signature may authenticate only names inside the signer's own zone.",
+                    "question": "Which resolver-side rule closes the flaw?"
+                },
+                {
+                    "answer": "The resolver must use aggressive synthesis and the parent must use NSEC, while most top-level domains use NSEC3.",
+                    "question": "What limits real-world exposure?"
+                }
+            ],
+            "source": "unit42.paloaltonetworks.com (with Purdue, UT Dallas and UC Irvine)",
+            "summary": "The researchers show that someone who controls a signed child zone can make vulnerable resolvers return forged answers for nonexistent names in the parent zone, marked as authenticated. No on-path position or stolen key is needed. A signature from the child gets cached as if it were the parent's wildcard, and a genuine signed proof of nonexistence from the parent then lets the resolver synthesize the forged answer.\n\nThe root cause lies between several standards: nothing required the reconstructed wildcard name to stay inside the signer's zone, while aggressive caching lets resolvers answer from stored wildcards and denial records. BIND, Knot Resolver and PowerDNS Recursor produced authenticated forgeries in the tested versions, Unbound was partly affected, and fixed releases exist.\n\nThe team also modeled ten DNSSEC standards with formal verification tools and found further integrity and availability problems. The attack needs a parent using NSEC rather than NSEC3, which limits exposure at the top level.",
+            "tags": [
+                "dnssec",
+                "protocol-security",
+                "formal-verification"
+            ],
+            "takeaways": [
+                "A cryptographically valid signature is only meaningful if the signer is authorized for the name in question.",
+                "Flaws can live in the gap between specifications that each look reasonable.",
+                "Performance features that synthesize answers from cache create new trust decisions.",
+                "Implementations that skip wildcard synthesis were not affected.",
+                "Only NSEC-signed parents are on the demonstrated path, and most top-level domains use NSEC3.",
+                "Operators should upgrade resolvers and keep DNSSEC validation enabled.",
+                "Formal models of protocol standards can surface problems that review of single documents misses."
+            ],
+            "terms": [
+            ],
+            "title": "A Valid Signature in the Wrong Zone: DNSSEC Insights From ACM CCS 2026, DNS-OARC 47 and IETF 127",
+            "topic": "Security",
+            "url": "https://unit42.paloaltonetworks.com/dnssec-insights-acm-ccs-2026/",
+            "why": "A clear example of valid signatures proving the wrong thing because no single specification owned the check."
+        },
+        {
+            "category": "Pwn",
+            "level": "Middle",
+            "popularity": "Lobsters · 18 points",
+            "practice": [
+                "Write small programs of your own with deliberate memory bugs, build them with AddressSanitizer and read every section of the reports.",
+                "Work out by hand the shadow values for allocations of several different sizes.",
+                "Read the AddressSanitizer algorithm description in the LLVM project documentation.",
+                "Build a toy allocator wrapper in your preferred systems language that adds guard bytes and checks them on free.",
+                "Attempt the author's alignment puzzle on paper before looking for other implementations."
+            ],
+            "questions": [
+                {
+                    "answer": "Zero means all eight bytes are accessible, and a negative value means they are poisoned.",
+                    "question": "What does a shadow byte of zero mean, and what does a negative value mean?"
+                },
+                {
+                    "answer": "The compiler's instrumentation; the runtime supplies the reporting and allocation functions.",
+                    "question": "Which part inserts the checks before memory accesses?"
+                },
+                {
+                    "answer": "The free path atomically changes the header state from alive to freed and reports an error if it was not alive.",
+                    "question": "How is a double free detected?"
+                },
+                {
+                    "answer": "It is poisoned padding around an object, so accesses just outside its bounds are caught.",
+                    "question": "What is a redzone for?"
+                }
+            ],
+            "source": "dzfrias.dev",
+            "summary": "The post explains how AddressSanitizer works and introduces the author's own runtime for it written in Zig. The compiler inserts a check before each memory access, while a runtime library handles setup, intercepts allocation and freeing, and prints error reports.\n\nThe central idea is shadow memory: one shadow byte describes eight bytes of application memory, saying whether they are fully usable, partly usable or poisoned. Poisoned redzones around allocations make overflows land somewhere that triggers a report. In the author's design, a small header in the left redzone records the allocation state, size, alignment and origin, and an atomic state change detects double frees.\n\nThe source is not yet public. The author ends with a puzzle about recovering the whole allocation from the user's pointer using alignment arithmetic.",
+            "tags": [
+                "addresssanitizer",
+                "memory-safety",
+                "zig"
+            ],
+            "takeaways": [
+                "AddressSanitizer is split between compiler instrumentation and a runtime library.",
+                "Shadow memory trades address space for fast validity checks, at a ratio of one byte to eight.",
+                "Partial shadow values handle allocations whose size is not a multiple of eight.",
+                "Redzones turn many silent overflows into immediate, located reports.",
+                "Stack redzones come from the compiler instrumentation, not from the runtime.",
+                "Metadata stored beside an allocation lets error reports say where the memory came from.",
+                "Using an atomic state transition makes double free detection safe across threads."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-415",
+                    "kind": "weakness",
+                    "name": "Double Free",
+                    "text": "The product calls free() twice on the same memory address.",
+                    "url": "https://cwe.mitre.org/data/definitions/415.html"
+                }
+            ],
+            "title": "Writing an ASan Runtime in Zig #0",
+            "topic": "Security",
+            "url": "https://dzfrias.dev/blog/asan-zig-0/",
+            "why": "Rebuilding the runtime behind AddressSanitizer is an approachable way to understand how memory bugs are actually detected."
+        }
+    ]
+}
