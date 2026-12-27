@@ -1,0 +1,286 @@
+{
+    "date": "2026-12-27",
+    "generatedAt": "2026-12-27T11:01:56",
+    "items": [
+        {
+            "category": "Cloud Security",
+            "level": "Middle",
+            "popularity": "Hacker News · 193 points",
+            "practice": [
+                "In your own lab, write a tiny program that sizes a buffer from two user-supplied numbers, observe the wraparound with a memory sanitizer, then add proper limits.",
+                "Review a small open-source program you use for places where input is validated in one layer but passed unchanged to another.",
+                "On a test virtualization host you own, list which roles and users have console access and reduce them to the minimum.",
+                "Check your own hypervisor or lab logs for crashed console processes and decide what alert would have caught one."
+            ],
+            "questions": [
+                {
+                    "answer": "The character-cell dimensions are multiplied in 32-bit integers, and a large enough request makes the product wrap around to a small number.",
+                    "question": "Why does the buffer end up too small?"
+                },
+                {
+                    "answer": "They use the unwrapped width and height, so they accept positions far beyond the memory that was actually allocated.",
+                    "question": "Why do the bounds checks fail to stop the overflow?"
+                },
+                {
+                    "answer": "The attacker, because it is the text printed by the shell inside their own container.",
+                    "question": "Who controls the data that overflows the buffer?"
+                },
+                {
+                    "answer": "No. The flaw is in the SPICE terminal path, although a user can still request a SPICE console even if another type is the default.",
+                    "question": "Are noVNC or xterm.js consoles affected by this flaw?"
+                }
+            ],
+            "source": "Owais Shaikh, StepSecurity (stepsecurity.io)",
+            "summary": "StepSecurity analyzed CVE-2026-157312 in spiceterm, the root process on a Proxmox VE host that draws SPICE consoles for containers and the node shell. The client announces a window size, the screen layer caps it, but the terminal layer receives the original values. It multiplies them in 32-bit arithmetic to size its scrollback buffer, the product wraps, and the buffer ends up far smaller than the later bounds checks assume.\n\nText printed by a shell inside the attacker's own container can then run past that heap buffer in a process owned by root. The attacker needs console permission on just one container, a shell in it, and network access to the API and SPICE proxy ports. The authors compared the source before and after the fix and reproduced the memory corruption with sanitizers, without attempting code execution themselves.\n\nThe fix clamps the dimensions before any use. It shipped on December 22, 2026 for Proxmox VE 9. The article found no fixed package for the end-of-life version 8 and no reports of in-the-wild exploitation.",
+            "tags": [
+                "Proxmox",
+                "integer overflow",
+                "container escape"
+            ],
+            "takeaways": [
+                "A limit enforced in one component protects nothing if another component still receives the raw value.",
+                "Bounds checks are only as good as the allocation they describe: a wrapped size makes correct-looking checks pass on a short buffer.",
+                "The gap traces back to a 2013 change that replaced assertions with a clamp in only one of two code paths.",
+                "A helper process running as root on the host is part of the container boundary.",
+                "A default console type is not a mitigation when users can request a different one through the API.",
+                "A task log can report success even after a crash, so check system crash messages and unusual resize sizes too.",
+                "Upgrade the console packages, close sessions opened before the upgrade, and review who holds console permissions."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-787",
+                    "kind": "weakness",
+                    "name": "Out-of-bounds Write",
+                    "text": "The product writes data past the end, or before the beginning, of the intended buffer.",
+                    "url": "https://cwe.mitre.org/data/definitions/787.html"
+                }
+            ],
+            "title": "Proxmox VE flaw lets container console users run commands as root on the host",
+            "topic": "Security",
+            "url": "https://www.stepsecurity.io/blog/proxmox-cve-2026-157312-spiceterm-console-root",
+            "why": "A clear case study of how a single size check applied in one layer but not another turns a console feature into a container-to-host escape."
+        },
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Lobsters · 8 points; several Hacker News submissions with 1-3 points (published December 18, older than 72 hours)",
+            "practice": [
+                "On a Linux machine you own, inspect how many receive queues your network interface has and which cores handle their interrupts.",
+                "Using kernel tracing tools on your own test machines, observe which core processes packets from different connections.",
+                "Read the Linux networking documentation on receive scaling and compare hardware and software steering in your own words.",
+                "In a virtual machine, run a debug kernel with memory error detection and study what its reports contain.",
+                "Draw a timeline of the two packet-processing paths and mark where shared state needs locking or reference counting."
+            ],
+            "questions": [
+                {
+                    "answer": "The connection's addresses and ports, so packets of one flow reach the same queue.",
+                    "question": "What does Receive-Side Scaling normally hash on?"
+                },
+                {
+                    "answer": "Only the first fragment has the TCP header, so fragmented packets are hashed using IP addresses only, including the first one.",
+                    "question": "Why do fragments change queue selection?"
+                },
+                {
+                    "answer": "A slab use-after-free read, where one path used connection setup data that another had already freed.",
+                    "question": "What kind of bug did the test reveal?"
+                },
+                {
+                    "answer": "The window was artificially widened, the kernel was a debug build, one specific network card was used, and exploit practicality was not assessed.",
+                    "question": "What limits the conclusions?"
+                }
+            ],
+            "source": "Jann Horn, Google Project Zero (projectzero.google)",
+            "summary": "Jann Horn shows how two CPU cores can be made to process packets of the same TCP connection at once, which is the condition needed to trigger a recent Linux TCP race. Network cards with Receive-Side Scaling normally hash addresses and ports to keep one flow on one queue, and therefore on one core.\n\nIP fragments break that rule. Later fragments carry no ports, so fragmented packets are hashed by addresses only and can land on a different queue than ordinary packets of the same connection. Mixing the two kinds gives concurrent processing of one flow, without needing Multipath TCP.\n\nIn a test with a debug kernel and an artificially widened race window, this produced a use-after-free report in interrupt context. The author explicitly does not judge how practical exploitation is, which depends on the environment and on how the server process behaves.",
+            "tags": [
+                "Linux kernel",
+                "race condition",
+                "networking"
+            ],
+            "takeaways": [
+                "Per-flow packet ordering on multi-queue network cards is a performance behavior, not a security guarantee.",
+                "Fragmented packets can be steered differently from unfragmented ones because most fragments have no transport header.",
+                "Multipath TCP is not the only route to concurrency on a single connection.",
+                "Widening a race window with an added delay is a standard way to confirm that a race is reachable.",
+                "A demonstration on a debug kernel proves the mechanism, not real-world exploitability.",
+                "Severity ratings for network stack races should take this source of parallelism into account.",
+                "When a flow appears to move between cores, rule out interrupt rebalancing before drawing conclusions."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-416",
+                    "kind": "weakness",
+                    "name": "Use After Free",
+                    "text": "The product reuses or references memory after it has been freed. At some point afterward, the memory may be allocated again and saved in another pointer, while the original pointer references a location somewhere within the new allocation. Any operations using the original pointer are no longer valid because the memory \"belongs\" to the code that operates on the new pointer.",
+                    "url": "https://cwe.mitre.org/data/definitions/416.html"
+                }
+            ],
+            "title": "Concurrency in the Linux IP stack using RSS and IP fragmentation",
+            "topic": "Security",
+            "url": "https://projectzero.google/2026/12/linux-ip-concurrency.html",
+            "why": "A deep look at how network card behavior creates kernel concurrency that many severity assessments may not consider."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Junior",
+            "popularity": "No score seen; SANS ISC guest diary (published December 17, older than 72 hours)",
+            "practice": [
+                "Run a low-interaction honeypot in an isolated environment you control and catalog the paths that visitors request.",
+                "Take your own web server logs and group requests for configuration and secrets files by source and day.",
+                "Practice forward-confirmed reverse DNS checks on addresses that appear in your own logs.",
+                "Design a detection rule in plain language for protocol handshakes sent to hosts that should never receive them, then test it against stored logs in your lab.",
+                "Audit a test web project of your own for configuration files that are reachable from the web root."
+            ],
+            "questions": [
+                {
+                    "answer": "Mainly by forward-confirmed reverse DNS, supplemented by user-agent and address range matching.",
+                    "question": "How were most scanning sources attributed?"
+                },
+                {
+                    "answer": "They asked for MCP client configuration files and secrets files, and sent far more web requests than the named scanners.",
+                    "question": "What set the unattributed group apart?"
+                },
+                {
+                    "answer": "Most of these sources were short-lived and appeared on only one day.",
+                    "question": "Why would blocklists have helped little?"
+                },
+                {
+                    "answer": "MCP handshake or tool-listing messages to hosts without an MCP server, requests for MCP config files, and AI-tool usernames where no such accounts exist.",
+                    "question": "What should a defender alert on?"
+                }
+            ],
+            "source": "Mishal Thomas, SANS Internet Storm Center (isc.sans.edu)",
+            "summary": "An ISC intern studied requests aimed at Model Context Protocol servers, and SSH logins using AI-related names, on two honeypots over about twelve weeks. Neither honeypot ran a real MCP server. The sensors logged 2,969 MCP-related requests from 877 source addresses.\n\nForward-confirmed reverse DNS, plus user-agent and address range matching, tied most sources to three known scanning services. Most of the remaining sources only asked for AI client configuration files while also hunting for secrets files, which suggests those paths were added to secret-harvesting wordlists. No source ever tried to call a tool. On SSH, AI-tool usernames drew thousands of attempts, but no session searched for AI-related files afterwards.",
+            "tags": [
+                "honeypot",
+                "MCP",
+                "log analysis"
+            ],
+            "takeaways": [
+                "Separate known internet scanners from unknown sources before interpreting volume.",
+                "Forward-confirmed reverse DNS is a more reliable way to identify a scanner than its user-agent.",
+                "Requests for AI assistant configuration files look like part of ordinary secret hunting.",
+                "A protocol handshake sent to a host that runs no such service is a useful reconnaissance signal.",
+                "Seeing probes is not the same as seeing exploitation: no source invoked a tool.",
+                "Keep MCP servers authenticated, off the public internet, and keep assistant config files out of web roots.",
+                "Honeypot default pages can leak details and distort traffic, so check them.",
+                "State the gaps in your data: two sensors and missing logs make counts minimums."
+            ],
+            "terms": [
+            ],
+            "title": "Probing for AI Tooling: MCP Scans and AI-Named SSH Logins [Guest Diary]",
+            "topic": "Security",
+            "url": "https://isc.sans.edu/diary/Probing+for+AI+Tooling+MCP+Scans+and+AINamed+SSH+Logins+Guest+Diary/33596/",
+            "why": "A beginner-friendly example of turning honeypot logs into careful conclusions, with limits stated honestly."
+        },
+        {
+            "category": "Other",
+            "level": "Senior",
+            "popularity": "Hacker News · 161 points",
+            "practice": [
+                "Build a small set of vulnerable and fixed program pairs that differ in one detail and check how consistently a local open model tells them apart.",
+                "Ask the same question with the answer labels reversed and measure how much the wording shifts results.",
+                "On a small open model, try switching off a few internal units and compare against randomly chosen ones.",
+                "Read the documentation of the NIST Juliet suite and note which features make its examples easier than production code.",
+                "Separate ranking quality from calibration when scoring any classifier you have built."
+            ],
+            "questions": [
+                {
+                    "answer": "56 neurons, 55 of them in layers 35 to 48.",
+                    "question": "How large was the identified cluster and where was it?"
+                },
+                {
+                    "answer": "A median of 64% to 82% of the score gap between twins disappeared, depending on the dataset.",
+                    "question": "What happened when the cluster was zeroed?"
+                },
+                {
+                    "answer": "It also labeled 88% of the fixed programs as vulnerable.",
+                    "question": "Why is the model's high detection rate on Juliet misleading?"
+                },
+                {
+                    "answer": "It tracked the verdict well, but changing it did not change the answer, so it signals rather than computes it.",
+                    "question": "What did the so-called canary neuron show?"
+                }
+            ],
+            "source": "LessWrong",
+            "summary": "The author asked whether Qwen3-32B holds buffer overflow detection in a small set of neurons. They built pairs of short C programs, vulnerable and fixed, and added pairs from NIST's Juliet test suite, then measured how differently the model scored the twins.\n\nAttribution and patching experiments identified a cluster of 56 neurons, mostly in later layers. Switching it off removed most of the difference between vulnerable and fixed code, while random neurons did almost nothing. Amplifying it improved ranking and, on the authored tasks, increased bounds checks in completed code, though on Juliet that increase stayed within the random range.\n\nThe model ranked twins well but was poorly calibrated, calling most fixed Juliet programs vulnerable too. The programs were short and synthetic, only one model was tested, and no signal was observed on real-world samples.",
+            "tags": [
+                "interpretability",
+                "vulnerability detection",
+                "LLM"
+            ],
+            "takeaways": [
+                "Ranking a vulnerable file above its fix is very different from giving a correct yes or no verdict.",
+                "A detector that flags most fixed programs as vulnerable is not usable on its own.",
+                "Minimal vulnerable and fixed pairs isolate the property you want to study.",
+                "Comparing against random neurons from the same layers shows whether an effect is specific.",
+                "A neuron can reflect a verdict without causing it, so test by intervening, not just by reading.",
+                "Editing a detection cluster can also change how the model writes code.",
+                "Results on short synthetic programs should not be assumed to hold for real codebases."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-119",
+                    "kind": "weakness",
+                    "name": "Buffer Overflow",
+                    "text": "The product performs operations on a memory buffer, but it reads from or writes to a memory location outside the buffer's intended boundary.",
+                    "url": "https://cwe.mitre.org/data/definitions/119.html"
+                }
+            ],
+            "title": "Is buffer overflow detection already clean in Qwen3-32B?",
+            "topic": "Other",
+            "url": "https://www.lesswrong.com/posts/iq55dAWX7m2EYP6SZ/is-buffer-overflow-detection-already-clean-in-qwen3-32b",
+            "why": "It connects interpretability with code security and tests claims with controls instead of relying on the model's answers."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "Hacker News · 94 points; Lobsters · 18 points",
+            "practice": [
+                "Set up a signed test zone on a DNS server in an isolated lab and follow the chain of trust from parent to child.",
+                "In that lab, plan and perform a key rollover, writing down the order of steps and the waiting periods.",
+                "Use DNS diagnostic tools to inspect the signatures and delegation records of a domain you own.",
+                "Search your own server logs for deprecation warnings and write a migration note for one of them."
+            ],
+            "questions": [
+                {
+                    "answer": "The server signed with new keys while the parent zone still referred to the old ones.",
+                    "question": "Why did validation fail after the change?"
+                },
+                {
+                    "answer": "By asking the registrar to disable DNSSEC for the domain.",
+                    "question": "How did the author restore service?"
+                },
+                {
+                    "answer": "That only keys local to the zone would ever be rotated.",
+                    "question": "What did the author assume that turned out to be wrong?"
+                },
+                {
+                    "answer": "A link to clear migration steps, a warning about what could break, and how to keep the old behavior.",
+                    "question": "What should a good deprecation message include?"
+                }
+            ],
+            "source": "Ralf Jung (ralfj.de)",
+            "summary": "Ralf Jung had served a DNSSEC-signed zone with BIND for over a decade using static keys. An upgrade removed the old maintenance option, and they replaced it with the default signing policy, as the available hint suggested.\n\nThe new default generated new keys and stopped using the old ones, while the registrar still pointed to the old ones. Validating resolvers therefore rejected the domain. Finding no simple way to restore the previous setup, Jung had the registrar turn DNSSEC off, accepting up to a day of possible resolution failures while caches expired.\n\nThe post argues that deprecations which change security behavior need a transition guide linked from the warning, loud notice of anything that may break, and a documented way to keep the old behavior.",
+            "tags": [
+                "DNSSEC",
+                "BIND",
+                "deprecation"
+            ],
+            "takeaways": [
+                "DNSSEC works only if the parent zone's record matches the keys the server actually uses.",
+                "A replacement option with a friendly name may behave very differently from the one it replaces.",
+                "Automatic key rotation needs a way to update the parent zone, which many small setups lack.",
+                "A broken DNSSEC chain makes validating resolvers reject the whole domain.",
+                "Caching means a DNS mistake and its fix both take time to take effect.",
+                "Deprecation warnings should link to concrete migration steps.",
+                "Act on deprecation warnings before the upgrade that removes the feature."
+            ],
+            "terms": [
+            ],
+            "title": "My blog does not have DNSSEC any more (or, a case study in how not to handle configuration changes)",
+            "topic": "Other",
+            "url": "https://www.ralfj.de/blog/2026/12/22/dnssec.html",
+            "why": "A short, readable story that teaches how DNSSEC trust can break and how to announce a risky deprecation well."
+        }
+    ]
+}
