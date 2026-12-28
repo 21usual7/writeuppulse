@@ -1,0 +1,283 @@
+{
+    "date": "2026-12-28",
+    "generatedAt": "2026-12-28T10:44:00",
+    "items": [
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Hacker News · 7 points; companion GitHub repository · 52 stars",
+            "practice": [
+                "Pick one of the listed fix commits, read it in the kernel source history, and write your own explanation of which object's lifetime was wrong and who could reach that path.",
+                "Draw the TCP handshake as the kernel sees it, marking which structure holds the connection state at each step and which CPUs may touch it.",
+                "Take an inventory of the machines and appliances you own, note their kernel builds, and check the vendor changelogs for the fixes.",
+                "In a virtual machine you control, build a kernel with memory-error and race detectors enabled, run normal network traffic, and learn how their reports are laid out."
+            ],
+            "questions": [
+                {
+                    "answer": "A race on the IPv4 options of a TCP request socket lets two child sockets share one options pointer, so one frees memory the other still uses.",
+                    "question": "What is the central memory-safety bug in the chain?"
+                },
+                {
+                    "answer": "Kernel address randomization hides where code and data are, and the IP ID side channel reveals enough to recover the kernel base.",
+                    "question": "Why does the chain need an information leak?"
+                },
+                {
+                    "answer": "Their commit messages reported local symptoms, often from fuzzer reproductions, and did not say the paths were reachable from the network.",
+                    "question": "Why were these fixes easy to overlook as security fixes?"
+                },
+                {
+                    "answer": "Only an ordinary TCP listener; no special firewall or socket configuration is required.",
+                    "question": "What kind of exposure does a target need?"
+                }
+            ],
+            "source": "v4bel.github.io (Hyunwoo Kim)",
+            "summary": "Hyunwoo Kim chains old, already-patched Linux kernel bugs into pre-authentication root code execution against a host that only exposes an ordinary TCP listener, with kernel address randomization enabled. The demonstration target is Debian 9.1 running a default nginx.\n\nThe core flaw is a race over IPv4 options stored on a TCP request socket: two CPUs can process the same final handshake packet, both child sockets end up pointing at one options object, and one frees it while the other keeps using it. To learn where the kernel sits in memory, the chain uses an older leak through the way IP identification numbers were generated (CVE-2019-10639).\n\nThe writeup also lists several related remotely reachable lifetime bugs in the network stack. Its main argument is that commit messages described local symptoms and rarely mentioned remote triggering, so finding the impact meant tracing object lifetimes through the history of the code. Long-unpatched appliances and routers are the main concern.",
+            "tags": [
+                "linux-kernel",
+                "use-after-free",
+                "tcp"
+            ],
+            "takeaways": [
+                "A fix's commit message describes the symptom its author saw, not every way the bug can be reached.",
+                "Objects shared between a pending connection and its child socket need one clear owner; ambiguous ownership under concurrency leads to use-after-free.",
+                "A plain listening TCP service still exposes a large amount of kernel code to unauthenticated input.",
+                "Address randomization loses much of its value once a remote information leak is available.",
+                "Side channels can come from small protocol details such as how packet identification numbers are generated.",
+                "Long-lived appliances and internal routers are where years-old bugs stay exploitable.",
+                "Verify fixes by checking your vendor's kernel for the specific commits, because backports make version numbers misleading."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-200",
+                    "kind": "weakness",
+                    "name": "Information Disclosure",
+                    "text": "The product exposes sensitive information to an actor that is not explicitly authorized to have access to that information.",
+                    "url": "https://cwe.mitre.org/data/definitions/200.html"
+                },
+                {
+                    "id": "CWE-416",
+                    "kind": "weakness",
+                    "name": "Use After Free",
+                    "text": "The product reuses or references memory after it has been freed. At some point afterward, the memory may be allocated again and saved in another pointer, while the original pointer references a location somewhere within the new allocation. Any operations using the original pointer are no longer valid because the memory \"belongs\" to the code that operates on the new pointer.",
+                    "url": "https://cwe.mitre.org/data/definitions/416.html"
+                }
+            ],
+            "title": "THE TCP RCE: The remote write missing from the patch notes",
+            "topic": "Security",
+            "url": "https://v4bel.github.io/linux/2026/12/24/the-tcp-rce.html",
+            "why": "It shows how kernel fixes described as local correctness bugs can turn out to be remotely reachable, which matters for anyone who decides which patches are urgent."
+        },
+        {
+            "category": "Cloud Security",
+            "level": "Middle",
+            "popularity": "Hacker News · 4 points; covered by The Next Web and SiliconANGLE",
+            "practice": [
+                "In your own test machine, list which root daemons your container runtime uses and which of their file operations take paths a container can influence.",
+                "Read the documentation of the Linux openat2 system call and explain in your own words how its resolve restrictions prevent this class of bug.",
+                "Write detection rules in plain language for your own lab's logs covering the signals the writeup names, then check which data source would feed each one.",
+                "Threat-model a sandbox service on paper: mark every credential on a worker node and what each one can reach if the node is compromised.",
+                "If you run Sysbox or Docker Desktop yourself, check your version against the fixed releases and upgrade."
+            ],
+            "questions": [
+                {
+                    "answer": "A host daemon running as root synchronized the container's Docker directory and trusted paths that the tenant could change.",
+                    "question": "Why could a container affect files on the host at all?"
+                },
+                {
+                    "answer": "One writes outward by following a symbolic link at container stop, the other reads inward by traversing paths at container creation.",
+                    "question": "What is the difference between the two bugs?"
+                },
+                {
+                    "answer": "The writeup notes the check and the copy are not atomic, and recommends path resolution that the kernel confines beneath a directory.",
+                    "question": "Why might the upstream symlink check still be insufficient?"
+                },
+                {
+                    "answer": "Credentials found on runners carried region-wide read access and write access to a shared registry.",
+                    "question": "What made the impact reach beyond one host?"
+                }
+            ],
+            "source": "codeant.ai (CodeAnt AI)",
+            "summary": "CodeAnt AI describes two Sysbox bugs in which a root daemon on the host copies a container's Docker data directory without checking that the paths stay inside the container. In one, a symbolic link swapped in by container root redirects the copy made at container stop into a host directory (CVE-2026-138002). In the other, a traversal in an image's configured data root pulls an arbitrary host directory into the container.\n\nThe researchers say they used these on the production runners of Daytona, a cloud for AI agent code, reaching host root and finding runner credentials with access to customer environment variables and a shared snapshot registry. Daytona deployed a hotfix on 5 October, and Sysbox CE 0.7.2 fixes both bugs.\n\nRead it critically: it is a vendor post, testing was on a live third-party service and the page does not say it was authorized in advance, and it does not reconcile a report that a sync emptied a system directory on five runners with its claim that only controlled test writes were made.",
+            "tags": [
+                "container-escape",
+                "sysbox",
+                "multi-tenant"
+            ],
+            "takeaways": [
+                "Any host process running as root that reads or writes tenant-controlled paths is part of the isolation boundary.",
+                "Checking a path for symbolic links and then using it separately leaves a race; the check and the open must be one operation.",
+                "Image metadata is untrusted input, even fields that look like ordinary configuration.",
+                "Launching helper programs by bare name lets a file write on the host become code execution.",
+                "Per-runner credentials with broad scope turn one escaped container into cross-tenant exposure.",
+                "Useful detection signals include parent-directory segments in a data root, symbolic links over Docker volumes, and runner tokens used from unexpected addresses.",
+                "If you ran sandboxes on an affected platform before the fix, rotating the secrets you passed in is a sensible precaution."
+            ],
+            "terms": [
+                {
+                    "id": "T1611",
+                    "kind": "technique",
+                    "name": "Escape to Host",
+                    "text": "Adversaries may break out of a container or virtualized environment to gain access to the underlying host. This can allow an adversary access to other containerized or virtualized resources from the host level or to the host itself. In principle, containerized / virtualized resources should provide a clear separation of application functionality and be isolated from the host environment.",
+                    "url": "https://attack.mitre.org/techniques/T1611"
+                }
+            ],
+            "title": "SyncJack: Sysbox Container Escape to Host Root on Daytona",
+            "topic": "Security",
+            "url": "https://codeant.ai/security-research/syncjack-daytona-sysbox-container-escape",
+            "why": "It is a clear example of how a privileged host daemon that copies tenant-controlled paths can undo container isolation on a multi-tenant platform."
+        },
+        {
+            "category": "Reverse",
+            "level": "Middle",
+            "popularity": "Lobsters · 26 points; Hacker News · 14 points",
+            "practice": [
+                "Read the Java virtual machine specification for the field and constant instructions and explain what resolution has to happen before they can run.",
+                "Write a description of how you would map an unknown register safely: what you vary, what you observe and how you recover from faults.",
+                "Disassemble a small class you compiled yourself and follow each bytecode's effect on the operand stack by hand.",
+                "Read about the sandsifter approach to processor fuzzing and compare it with the page-boundary technique used here."
+            ],
+            "questions": [
+                {
+                    "answer": "It jumps to a software handler chosen from a table that the virtual machine provides.",
+                    "question": "What happens when Jazelle meets a bytecode it cannot execute in hardware?"
+                },
+                {
+                    "answer": "Bytecodes were placed next to an unmapped page, so the fault showed how far the processor tried to read.",
+                    "question": "How were instruction lengths measured?"
+                },
+                {
+                    "answer": "They are pre-resolved forms of field, constant and static accesses that a virtual machine can swap in at runtime.",
+                    "question": "What are the newly found opcodes for?"
+                },
+                {
+                    "answer": "More memory, ahead-of-time and just-in-time compilation, and Android's different bytecode formats removed its advantage.",
+                    "question": "Why did Jazelle fall out of use?"
+                }
+            ],
+            "source": "fractalfir.github.io",
+            "summary": "The author explores Jazelle, the ARM extension that executed Java bytecode directly in hardware, on a first-generation Raspberry Pi. After writing a tiny virtual machine in Rust with a handler table for unsupported bytecodes, they probed the Jazelle configuration registers in forked child processes so that faults would not kill the experiment.\n\nSearching the values of one write-only register revealed nine previously unknown opcodes: pre-resolved variants of field, constant and static access that a Java virtual machine could substitute at runtime. Placing instructions against an unmapped memory page exposed their lengths and which operand bytes the hardware reads.\n\nIn a best-case loop, a modern OpenJDK compiler was about 2.1 times faster than Jazelle, while its interpreter was about 8.5 times slower. The author presents the project as deliberately useless, playful exploration.",
+            "tags": [
+                "arm",
+                "jazelle",
+                "undocumented-opcodes"
+            ],
+            "takeaways": [
+                "Old hardware features can hide behavior that the public manuals name but never describe.",
+                "Running probes in child processes turns a crash into a data point instead of the end of the session.",
+                "A page fault at a chosen boundary reveals how many bytes an instruction actually consumes.",
+                "A write-only register can still be mapped by observing how behavior changes after each write.",
+                "Replacing slow bytecodes with pre-resolved versions at runtime moves lookup cost out of the hot path.",
+                "Hardware acceleration loses its purpose when memory grows and software compilation becomes practical."
+            ],
+            "terms": [
+            ],
+            "title": "ARMing Java: digging into an obscure hardware JVM",
+            "topic": "Security",
+            "url": "https://fractalfir.github.io/generated_html/jazelle.html",
+            "why": "It is a model of how to reverse engineer undocumented processor behavior by forming hypotheses and probing real hardware."
+        },
+        {
+            "category": "Other",
+            "level": "Middle",
+            "popularity": "Hacker News · 80 points",
+            "practice": [
+                "Using an emulator with a memory viewer and a game you legally own, watch which RAM addresses change as your character moves and collects items.",
+                "Work through an introductory 6502 tutorial and trace a short routine by hand, tracking registers and memory.",
+                "On paper, size a tiny perceptron with four inputs and estimate how many bytes its weights and working values need at different precisions.",
+                "Read published explanations of classic speedrun code-execution exploits and summarize how input turned into instructions in each."
+            ],
+            "questions": [
+                {
+                    "answer": "Controller inputs alone cause processor instructions of the player's choosing to be written into RAM and run.",
+                    "question": "What does arbitrary code execution mean here?"
+                },
+                {
+                    "answer": "The code now in RAM runs within the game's normal loop and reads the game state directly.",
+                    "question": "What keeps the network playing after the inputs stop?"
+                },
+                {
+                    "answer": "The console has only 2,048 bytes of CPU RAM, and the upload used 1,797 of them in eight separate segments.",
+                    "question": "What was the main resource constraint?"
+                }
+            ],
+            "source": "echo.ls",
+            "summary": "Building on a memory corruption bug that Mikola Lysenko found in the original Super Mario Bros., which lets controller input alone place processor instructions into the console's RAM, the author had an AI model produce an input sequence that installs a neural network in the running game. The inputs then stop, and the unmodified game loop keeps going while the network reads game memory and plays World 1-1.\n\nThe playing network is a tiny quantized perceptron with four inputs. A separate one-layer, one-head transformer with an 8-token context and 32-word vocabulary also runs inside the game, and the upload uses 1,797 of the console's 2,048 bytes of RAM.\n\nThe post is short: it does not explain the corruption mechanism, the training, or how the computation is spread across frames.",
+            "tags": [
+                "ace",
+                "6502",
+                "quantization"
+            ],
+            "takeaways": [
+                "When a program can be steered into executing its own data, ordinary input becomes a programming interface.",
+                "A bug found for a speedrun can be reused to add entirely new behavior without changing the ROM.",
+                "Aggressive quantization lets very small models run on an 8-bit processor.",
+                "Fitting a payload into scattered free memory regions is often as hard as writing the logic.",
+                "An emulator built for analysis can surface bugs that decades of play missed.",
+                "Demonstrations like this show capability, but without published details they are hard to verify independently."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-787",
+                    "kind": "weakness",
+                    "name": "Out-of-bounds Write",
+                    "text": "The product writes data past the end, or before the beginning, of the intended buffer.",
+                    "url": "https://cwe.mitre.org/data/definitions/787.html"
+                }
+            ],
+            "title": "Running neural nets in Super Mario Bros. via arbitrary code execution",
+            "topic": "Other",
+            "url": "https://echo.ls/smb1-ace/",
+            "why": "It makes the idea that input can become code very tangible, and shows how far extreme memory limits can be pushed."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "Lobsters · 51 points",
+            "practice": [
+                "On your own computer, compare the library cube root of many adjacent floating-point values and record whether the ordering ever reverses.",
+                "Draw how a double is split into sign, exponent and fraction, and work out the spacing between neighbors near a few million.",
+                "Read the glibc manual section on errors in math functions and list which properties it does and does not promise.",
+                "Find a place in your own project where ordering depends on computed floating-point values and decide whether to compare the original inputs."
+            ],
+            "questions": [
+                {
+                    "answer": "A larger input should never give a smaller result; two nearly equal inputs violated the expected ordering in glibc's cube root.",
+                    "question": "What does it mean for a function to be monotonic, and what broke here?"
+                },
+                {
+                    "answer": "No, it only defines it as computing the real cube root.",
+                    "question": "Does the C standard require cbrt to be accurate or monotonic?"
+                },
+                {
+                    "answer": "Each result is the exact value rounded consistently, so ordering cannot be reversed by approximation error.",
+                    "question": "Why does correct rounding help?"
+                },
+                {
+                    "answer": "Glibc 2.45 is set to adopt correctly rounded implementations from CORE-MATH.",
+                    "question": "Which change is expected to address the problem?"
+                }
+            ],
+            "source": "nick-black.com (Nick Black)",
+            "summary": "While sorting values by numeric keys and printing their cube roots, the author saw output that was occasionally out of order. Two inputs differing by a few parts in a quadrillion were enough: the cube root of the smaller one was not smaller than that of the larger.\n\nThe author then checks what is promised. The glibc manual does not aim to preserve mathematical properties such as monotonicity, the C standard defines cbrt without accuracy requirements, and IEEE 754 does not bound its error the way it does for square root. The article walks through how glibc computes the function and how it got into the standards.\n\nA likely fix is coming: glibc 2.45 is set to import correctly rounded cbrt implementations from the CORE-MATH project, which the author still plans to test.",
+            "tags": [
+                "floating-point",
+                "glibc",
+                "numerics"
+            ],
+            "takeaways": [
+                "A function that is increasing in mathematics need not be increasing in its floating-point implementation.",
+                "Small approximation errors matter most when inputs are almost equal.",
+                "Library accuracy promises are per function and can be weaker than you assume.",
+                "Only some operations, such as square root, have fully specified results.",
+                "Correct rounding brings monotonicity with it for the operations covered by the standard's rules.",
+                "Do not assume two computed values keep the order of their inputs; compare the original keys when order matters."
+            ],
+            "terms": [
+            ],
+            "title": "Glibc cbrt is not monotonic",
+            "topic": "Other",
+            "url": "https://nick-black.com/dankwiki/index.php/Glibc_cbrt_is_not_monotonic",
+            "why": "A beginner can follow one odd sorting result all the way to what language standards actually promise about floating-point math."
+        }
+    ]
+}
