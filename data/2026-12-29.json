@@ -1,0 +1,275 @@
+{
+    "date": "2026-12-29",
+    "generatedAt": "2026-12-29T10:04:51",
+    "items": [
+        {
+            "category": "Crypto",
+            "level": "Junior",
+            "popularity": "Hacker News · 181 points; Lobsters · 83 points",
+            "practice": [
+                "Work through Fermat factorization by hand on a tiny modulus built from two nearby primes, then repeat with primes far apart and compare the effort.",
+                "Take three small toy moduli where two share a prime and find it with the Euclidean algorithm on paper.",
+                "Solve the RSA factoring challenges on an educational platform such as CryptoHack.",
+                "Run the badkeys tool against keys you generated yourself and read which weakness classes it checks.",
+                "Read the original ROCA paper's introduction and explain in your own words why structured primes leak information."
+            ],
+            "questions": [
+                {
+                    "answer": "It starts searching near the square root of the modulus, and close primes both lie very near that point, so only a few steps are needed.",
+                    "question": "Why does Fermat's method work so well when the two primes are close?"
+                },
+                {
+                    "answer": "The greatest common divisor of the two moduli is that prime, and dividing each modulus by it gives the other factor.",
+                    "question": "Why does a shared prime break two keys at once?"
+                },
+                {
+                    "answer": "Poor randomness, for example too little entropy early after boot. The author notes the actual cause for these keys is unknown.",
+                    "question": "What usually causes different devices to generate the same prime?"
+                },
+                {
+                    "answer": "ROCA keys of sufficient size are not easy to break, unlike the Fermat and shared-prime cases.",
+                    "question": "Why does the ROCA-affected key pose a different level of risk?"
+                }
+            ],
+            "source": "blog.hboeck.de (Hanno Böck)",
+            "summary": "Electronic passports carry signed data, and the certificates used to check those signatures are distributed through ICAO's Public Key Directory. Hanno Böck examined the RSA keys in them and found that many Chinese passport-issuing certificates can be broken. In 20 of them the two primes are so close together that Fermat's factorization method recovers them quickly. In 38, different keys share a prime, which a greatest-common-divisor computation across all the moduli exposes.\n\nThe author also noted that the revocation list addresses embedded in the affected certificates were broken, and that a North Korean country signing key is affected by the older ROCA flaw, which is much more expensive to exploit and had already been spotted by someone else.\n\nThe issues were reported to ICAO and CNCERT in October 2026. In December ICAO said the certificates had been added to a revocation list and asked for the findings to stay private, which the author declined. Detection for these keys is now part of the author's badkeys tool.",
+            "tags": [
+                "rsa",
+                "pki",
+                "factorization"
+            ],
+            "takeaways": [
+                "RSA is only as strong as the randomness and method used to choose its two primes.",
+                "Primes that are close to each other make a modulus easy to factor, however long the key is.",
+                "Two keys that share one prime can both be broken by a cheap computation that involves no factoring.",
+                "Weaknesses that are invisible in a single key can appear when a large public collection is compared.",
+                "Weak issuer keys undermine trust in every document signature that chains to them.",
+                "Revocation only helps if verifiers actually fetch and apply the revocation lists.",
+                "Known bug classes keep reappearing in government-grade systems, so automated key checks are worth running."
+            ],
+            "terms": [
+            ],
+            "title": "Insecure RSA Keys in China's Passport-issuing certificates",
+            "topic": "Security",
+            "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html",
+            "why": "A real, high-stakes example of two textbook RSA key-generation failures that a beginner can fully understand."
+        },
+        {
+            "category": "Web",
+            "level": "Middle",
+            "popularity": "No vote count seen; rated CVSS 9.8 and picked up by several security news outlets",
+            "practice": [
+                "In your own isolated lab, set up nginx with PHP-FPM and a harmless page that prints its server variables, and observe how they differ with and without a file-existence check.",
+                "Read the PHP and nginx documentation on path information and write down which variables a client can influence.",
+                "Audit a small application you wrote for places where access rules depend on the request path or script name.",
+                "Review your own test server's PHP location blocks against the hardening advice in the advisory.",
+                "Practice path-confusion access control labs on PortSwigger Web Security Academy."
+            ],
+            "questions": [
+                {
+                    "answer": "PHP executes one script while Cacti identifies the page by another name taken from the request path, so it applies the wrong login rule.",
+                    "question": "What disagreement makes the bypass possible?"
+                },
+                {
+                    "answer": "nginx passing requests to PHP-FPM without first checking that the named PHP file exists.",
+                    "question": "Which deployment condition is required?"
+                },
+                {
+                    "answer": "It reflects what the server is actually running instead of text the client can shape.",
+                    "question": "Why is taking the name from the executed file safer?"
+                },
+                {
+                    "answer": "Review the user list and permissions for accounts that should not exist.",
+                    "question": "What should a defender do besides fixing the configuration?"
+                }
+            ],
+            "source": "GitHub Security Advisory (reporter: musicurgy)",
+            "summary": "The advisory shows that an anonymous visitor can create a permanent administrator account in Cacti when it runs behind nginx and PHP-FPM without a check that the requested PHP file exists. Cacti skips the login requirement for a few pages such as logout, and it decides which page it is serving from a server variable that can contain extra text from the URL.\n\nUnder the permissive configuration, one script is executed while the application believes it is serving an exempt page, so the login check never runs. An earlier fix for a cross-site scripting issue had moved the lookup to that variable, which did not close this gap.\n\nThe advisory lists versions 1.2.0 through 1.2.31 as affected with no patched release named at publication. It suggests deriving the page name from the file PHP actually runs, adding a file-existence check in nginx, and removing a default server block that exposes the same web root. Existing rogue accounts survive a configuration fix, so the user list needs review.",
+            "tags": [
+                "auth-bypass",
+                "nginx",
+                "php"
+            ],
+            "takeaways": [
+                "Authorization that depends on the page name is only as reliable as the source of that name.",
+                "Server variables derived from the URL are attacker-influenced input.",
+                "Login exemptions for special pages are a high-value place to look for bypasses.",
+                "The same application can be safe or exposed depending only on web server configuration.",
+                "Default and example configurations deserve review because many deployments copy them unchanged.",
+                "A fix for one bug class can leave the underlying trust assumption in place.",
+                "Closing the hole does not remove accounts an intruder already created, so response must include an account audit."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-79",
+                    "kind": "weakness",
+                    "name": "Cross-site Scripting",
+                    "text": "The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.",
+                    "url": "https://cwe.mitre.org/data/definitions/79.html"
+                }
+            ],
+            "title": "Cacti 1.2.31 and develop, unauthenticated admin account creation",
+            "topic": "Security",
+            "url": "https://github.com/Cacti/cacti/security/advisories/GHSA-qpc4-4j9q-wc9g",
+            "why": "A compact lesson in how a web server and an application can disagree about which page is being requested."
+        },
+        {
+            "category": "Reverse",
+            "level": "Middle",
+            "popularity": "Hacker News · 195 points; Lobsters · 10 points",
+            "practice": [
+                "Read Eugene Spafford's 1988 analysis of the worm and compare its description with the findings in this post.",
+                "Browse the released source in the Internet Archive and map each propagation method to the weakness it relied on, without building or running anything.",
+                "Build a simple epidemic-style spreadsheet model of spread and cleanup rates and see which parameter matters most.",
+                "Compare the coding style of two programs by different authors and list the features that distinguish them.",
+                "Practice static analysis on small, harmless binaries you compiled yourself, using Ghidra to see how obfuscated strings appear."
+            ],
+            "questions": [
+                {
+                    "answer": "It was censored and incomplete, missing functions, parts of the networking code and some of the built-in passwords.",
+                    "question": "Why was the earlier public version of the source insufficient?"
+                },
+                {
+                    "answer": "They showed the order in which propagation and password-guessing features were developed.",
+                    "question": "What did the dated backups add?"
+                },
+                {
+                    "answer": "The network still failed without reinfection, because infected machines accumulated work faster than it could be stopped.",
+                    "question": "What did the simulation suggest about the cause of the collapse?"
+                },
+                {
+                    "answer": "Style is consistent across most of the code, but one component differs and the question of a second coder remains open.",
+                    "question": "How strong is the single-author conclusion?"
+                }
+            ],
+            "source": "stratosphereips.org (Sebastian Garcia)",
+            "summary": "The only widely available version of the 1988 Morris worm was a censored and incomplete decompilation. Sebastian Garcia contacted more than 30 people involved in the original analysis and eventually obtained a copy of tapes preserved as trial material: about 300 files, including original binaries and several dated backups of the worm's source.\n\nUsing the backups together with old memory dumps, the author recovered additional obfuscated binaries, traced how the worm grew from a few propagation methods into its final form, and applied style analysis that mostly points to a single author, with one component left unexplained. The post does not describe hashes or a formal chain of custody, so the evidence for authenticity is internal consistency.\n\nA simulation of the 1988 Internet suggests that the damage did not depend on the reinfection setting usually blamed for it: even without reinfection the modeled network went down, because infected hosts were slow to stop all their work.",
+            "tags": [
+                "malware-history",
+                "reverse-engineering",
+                "forensics"
+            ],
+            "takeaways": [
+                "Historical malware analysis depends on preserved artifacts, and many copies of this one had been lost or become unreadable.",
+                "Memory dumps and backups can complement each other when neither is complete on its own.",
+                "Dated snapshots reveal how an author's design evolved, which a final binary cannot show.",
+                "Simple obfuscation can be undone when the program itself contains the routine that reverses it.",
+                "Coding style offers supporting evidence about authorship, not proof.",
+                "Simulation lets researchers test long-repeated explanations of an incident.",
+                "A worm can cause an outage through resource consumption alone, without destructive intent."
+            ],
+            "terms": [
+            ],
+            "title": "The recovery of the Morris Worm's original source code, after 38 years",
+            "topic": "Security",
+            "url": "https://www.stratosphereips.org/blog/2026/12/26/hunting-for-the-worm",
+            "why": "Software archaeology that combines artifact hunting, binary recovery and authorship analysis on the most famous early worm."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Middle",
+            "popularity": "No vote count seen; widely covered after the vendor took hosted HaloPSA offline",
+            "practice": [
+                "In your own lab, collect web server logs and process-creation events side by side and note which actions appear in only one of them.",
+                "Write a plain-language detection hypothesis for a web service process spawning a command shell, then test it with harmless activity on your own machine.",
+                "Draft an incident response checklist for a compromised management platform, including the order of secret rotation.",
+                "Review a test application of your own for endpoints that accept anonymous requests and list what each option lets a caller do.",
+                "Work through web server compromise investigation rooms on TryHackMe or Blue Team Labs Online."
+            ],
+            "questions": [
+                {
+                    "answer": "They happen through web requests and database changes without launching any new process.",
+                    "question": "Why can endpoint detection miss the early stages?"
+                },
+                {
+                    "answer": "Web server logs and the application's records of API clients and administrator password changes.",
+                    "question": "Which evidence sources cover that gap?"
+                },
+                {
+                    "answer": "The platform stores keys and credentials for other systems, which the attacker may have read.",
+                    "question": "Why rotate secrets after a confirmed compromise?"
+                },
+                {
+                    "answer": "It rests on the researcher's account and static analysis; Huntress had not run the published code in a lab.",
+                    "question": "What limits how much to trust Huntress's description of the chain?"
+                }
+            ],
+            "source": "huntress.com (Ben Bernstein)",
+            "summary": "An independent researcher published a working chain against HaloPSA, a ticketing platform used by managed service providers, taking an anonymous web visitor to SYSTEM on the server. Huntress describes it from static analysis of the published code: an access restriction on anonymous requests can be sidestepped, caller-supplied data reaches the database as a query, an administrator API credential is created, and a server-side rendering component is abused to run processes.\n\nHalo took hosted instances offline, then reported a fix and released patched self-hosted builds. On December 28 Huntress saw exploitation against one organization.\n\nThe defensive value lies in the split between stages. The database and account steps start no processes, so endpoint monitoring can miss them; web logs and the application's own list of API clients are needed. Because this software holds credentials for other systems and client environments, a compromise can spread well beyond the server.",
+            "tags": [
+                "incident-response",
+                "detection",
+                "rce"
+            ],
+            "takeaways": [
+                "A small gap in anonymous access rules can be the first link in a full server compromise.",
+                "Server-side document and image renderers are risky when they process content a user controls.",
+                "Stages that act only inside the application leave no process trail, so endpoint telemetry is not enough.",
+                "Service accounts with impersonation rights make escalation to the highest privilege much easier.",
+                "Firewall rules are a temporary measure and do not replace patching or isolation.",
+                "Preserve logs and snapshots before patching or rebuilding.",
+                "A clean indicator check does not prove safety, because attackers can stop early or change their traces.",
+                "Management platforms that store integration secrets turn one breach into a supply chain problem."
+            ],
+            "terms": [
+            ],
+            "title": "Public \"Halo2Shell\" Exploit Gives Unauthenticated Attackers SYSTEM Access on HaloPSA Servers",
+            "topic": "Security",
+            "url": "https://www.huntress.com/blog/halo2shell-halopsa",
+            "why": "A live incident that shows what defenders can and cannot see when a multi-stage chain starts inside the application."
+        },
+        {
+            "category": "Crypto",
+            "level": "Senior",
+            "popularity": "Lobsters · 6 points (fresh, still low)",
+            "practice": [
+                "Draw a small Merkle tree on paper and construct a consistency proof between two sizes by following the Certificate Transparency specification.",
+                "List every point where a signer could lose power between receiving a request and returning a signature, and decide what state each case leaves behind.",
+                "Read the specification for Merkle Tree Certificates and compare its trust model with ordinary certificate chains.",
+                "Try the authors' public challenge in its local virtual machine, staying within its stated scope.",
+                "Sketch a threat model for a signing service you might run, naming the trusted components and the excluded attacks."
+            ],
+            "questions": [
+                {
+                    "answer": "A split view, where one key signs two inconsistent trees for the same log.",
+                    "question": "What attack is the signer mainly meant to prevent?"
+                },
+                {
+                    "answer": "So that after a crash the signer cannot forget a signature and later sign a conflicting head; this is the likely reasoning, since the post does not spell it out.",
+                    "question": "Why record the new tree head before signing it?"
+                },
+                {
+                    "answer": "So an attacker cannot get an inconsistent log head signed by presenting it as a revocation list.",
+                    "question": "Why are revocation lists domain-separated from tree heads?"
+                },
+                {
+                    "answer": "It removes most protocol parsing from the kernel and puts it in a small memory-safe userspace program.",
+                    "question": "Why bypass the kernel's usual network stack?"
+                }
+            ],
+            "source": "blog.magnolia-ca.eu (Geomys Trust and Transparency)",
+            "summary": "With Merkle Tree Certificates, a CA signs only tree heads, so a certificate that is not in a signed log does not exist. Misissuance then becomes visible to monitors as long as the log stays consistent. The remaining danger is an attacker obtaining a second, inconsistent signed view.\n\nMagnolia places a small stateful signer between the CA and the hardware security module. It signs a new head only when given proof that the tree grew append-only, records the new state before asking the hardware to sign, and keeps revocation list signatures in a separate domain. To shrink exposure of the Linux kernel, network frames are passed raw to a userspace Go network stack, protocol-parsing offloads are disabled, and the interface is isolated. Storage was tested against simulated crashes, torn writes and fsync errors.\n\nThe whole service is under 600 lines. Linux remains in the trusted base, moving the logic into the hardware module is future work, and the team offers a reward to anyone who can produce a split view in a simulated setup.",
+            "tags": [
+                "transparency-logs",
+                "pki",
+                "hardening"
+            ],
+            "takeaways": [
+                "Transparency logs turn a secret misissuance into evidence that others can detect.",
+                "A signer that checks one simple invariant is easier to trust than a whole CA application.",
+                "Consistency proofs let the signer verify append-only growth without trusting its caller.",
+                "The order of saving state and signing decides what a crash can break.",
+                "Domain separation stops a signature made for one purpose from being accepted as another.",
+                "Moving packet parsing into memory-safe userspace reduces the kernel code an attacker can reach.",
+                "Durability is a security property when safety depends on remembering what was signed.",
+                "State clearly what remains trusted and what is outside the threat model."
+            ],
+            "terms": [
+            ],
+            "title": "Using Merkle trees as a final line of defense (and a challenge!)",
+            "topic": "Security",
+            "url": "https://blog.magnolia-ca.eu/signer/",
+            "why": "A careful design study of how to keep a certificate authority's signing key from vouching for two different histories, even if the CA host is compromised."
+        }
+    ]
+}
