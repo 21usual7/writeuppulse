@@ -1,0 +1,299 @@
+{
+    "date": "2026-12-30",
+    "generatedAt": "2026-12-30T08:37:29",
+    "items": [
+        {
+            "category": "Pwn",
+            "level": "Middle",
+            "popularity": "Hacker News · 970 points; lobste.rs · 22",
+            "practice": [
+                "In a disposable virtual machine you own, check the installed glibc package version and read your distribution's advisory to confirm whether the fix is included.",
+                "Read the glibc source for the translation lookup before and after the fix commit and trace where the character set name comes from.",
+                "List the setuid programs on your own lab system and decide which ones you could remove or restrict.",
+                "Study format string vulnerabilities on an intentionally vulnerable training platform built for that topic.",
+                "Review a small C project of your own for every environment variable it reads and note which would matter if it ran with raised privileges."
+            ],
+            "questions": [
+                {
+                    "answer": "An unchecked character set variable in setuid programs, a UTF-7 conversion that left the string unterminated, and heap reuse introduced by a 2020 parser change.",
+                    "question": "Which three ingredients had to meet for the bug to be exploitable?"
+                },
+                {
+                    "answer": "The path needs translation files for at least one language, and minimal images usually do not install them.",
+                    "question": "Why were many containers and server images not exposed?"
+                },
+                {
+                    "answer": "It is the state the loader sets for privilege-raising programs such as setuid binaries. The fix reads the variable with a lookup that returns nothing in that state and also removes the variable at startup.",
+                    "question": "What is secure mode in this context, and what does the fix do with it?"
+                },
+                {
+                    "answer": "Format directives can read memory and, through the write directive, modify it, which gives control over a privileged process.",
+                    "question": "Why is a user-influenced format string so dangerous?"
+                }
+            ],
+            "source": "wakefield.co (Yigit Colakoglu, Toon Kling, Ozgun Kultekin, Taha Biyikli)",
+            "summary": "Researchers at Wakefield describe CVE-2026-136270, a local privilege escalation in glibc reachable through setuid programs before any password prompt. Their agents found it while testing how translated error messages behave with unusual locale settings.\n\nThree issues combine. The message translation code trusted an environment variable that selects the output character set, even in setuid programs. The UTF-7 converter could leave a translated string without a proper terminator. A 2020 parser rewrite meant that string could sit next to freed heap memory holding user-controlled bytes. The result was a user-influenced format string inside a privileged process.\n\nThe fix, released on December 8, 2026, makes glibc ignore the variable in secure mode and strips it before privileged programs start. The authors report the issue across many mainstream distributions that have translation files installed. musl-based systems and most minimal container images were not affected.",
+            "tags": [
+                "glibc",
+                "privilege escalation",
+                "format string"
+            ],
+            "takeaways": [
+                "Environment variables are attacker input for any setuid program, including ones read deep inside a library.",
+                "A security check added for one variable does not protect its later siblings.",
+                "A converter for a stateful encoding must close its state, or C string consumers will read past the end.",
+                "A refactor that changes memory allocation can turn an old harmless quirk into an exploitable one.",
+                "Translated messages used as format strings widen the trust boundary to the whole localization path.",
+                "Exposure depends on installed data such as language packs, not only on the library version.",
+                "The fix went to the earliest point in the chain and left the converter unchanged."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-233",
+                    "kind": "pattern",
+                    "name": "Privilege Escalation",
+                    "text": "An adversary exploits a weakness enabling them to elevate their privilege and perform an action that they are not supposed to be authorized to perform.",
+                    "url": "https://capec.mitre.org/data/definitions/233.html"
+                }
+            ],
+            "title": "A 26-year-old glibc bug that gives you root without a password",
+            "topic": "Security",
+            "url": "https://wakefield.co/research/glibc-local-privilege-escalation",
+            "why": "It shows how three harmless-looking decisions, made years apart, combine into local root in one of the most widely used libraries."
+        },
+        {
+            "category": "Pwn",
+            "level": "Senior",
+            "popularity": "Hacker News · 211 points and lobste.rs · 14 (for the oss-security advisory)",
+            "practice": [
+                "Read the fix commit and write in your own words which check was missing and why it is enough.",
+                "On a lab virtual machine you own, find your kernel version and track whether your distribution has backported the fix.",
+                "Capture ordinary ICMP unreachable messages in your own test network and identify which fields the kernel uses to match them to a socket.",
+                "Read the parts of the kernel source that define the IPv4 and IPv6 route structures and see how one embeds the other.",
+                "Draft a detection idea for a server you administer that would flag an unusual volume of inbound ICMP error messages."
+            ],
+            "questions": [
+                {
+                    "answer": "An IPv6 socket is handled as an IPv4 one, so an IPv4 route is stored where IPv6 code expects its larger route structure.",
+                    "question": "What exactly gets confused with what?"
+                },
+                {
+                    "answer": "IPv6 code reads fields beyond the end of the smaller object and treats that unrelated memory as a pointer, which it then writes through.",
+                    "question": "Why does the size difference between the two structures matter?"
+                },
+                {
+                    "answer": "Whether the server keeps or discards a half-open connection after a forged ICMP error, visible as the same or a new sequence number on retry.",
+                    "question": "What does the hash collision oracle observe?"
+                },
+                {
+                    "answer": "The ICMP error paths for TCP and UDP now verify the socket's real protocol or local address before handling the error.",
+                    "question": "How does the patch stop the attack?"
+                },
+                {
+                    "answer": "It was done with address randomization disabled and a collision supplied in advance, and the author says the bug alone does not bypass randomization.",
+                    "question": "Why is the demonstrated code execution limited as evidence?"
+                }
+            ],
+            "source": "agus.red (Juan Agustin Niccolini)",
+            "summary": "The writeup covers a type confusion in the Linux network stack that a remote, unauthenticated attacker can trigger on servers running both IPv4 and IPv6 with an open TCP port. A socket does not record in one place which IP family it is speaking, and IPv6 connections keep a placeholder loopback address in their IPv4 fields. The IPv4 ICMP error handler could match such a socket and store an IPv4 route in it. IPv6 code later read that smaller structure as the larger IPv6 one, went out of bounds and corrupted kernel memory.\n\nReaching the socket requires getting past the hashed lookup, and the author describes three routes: finding a hash collision through a remote oracle, guessing a SYN cookie, and a special tunneling configuration that needs no guessing. In tests, the SYN cookie route crashed a default web server in under an hour. Code execution was shown only in a lab with kernel address randomization disabled, and the technique is withheld.\n\nThe fix is in Linux 7.4, 7.3.11 and 6.18.71. At the time of the advisory, the 6.12, 6.6 and 6.1 branches had no patch. Temporary mitigations are firewall filtering of the specific spoofed ICMP errors and, for the tunnel case, disabling path MTU discovery. SYN cookie route credit goes to Hyunwoo Kim.",
+            "tags": [
+                "Linux kernel",
+                "TCP/IP",
+                "type confusion"
+            ],
+            "takeaways": [
+                "Dual-stack sockets make the question of which protocol a socket speaks surprisingly hard to answer.",
+                "Placeholder values that look like real data can be matched by code that was never meant to see them.",
+                "ICMP errors are unauthenticated input that can change the state of a connection.",
+                "Any observable difference between a right and wrong guess, such as a changed sequence number, can act as an oracle.",
+                "A crash and code execution are very different claims, and here the second relied on randomization being turned off.",
+                "A mainline fix does not mean your stable branch is patched, so check your own kernel line.",
+                "The patch closes the three routes but leaves the underlying design ambiguity in place.",
+                "Network mitigations apply per network namespace, so containers may need them separately."
+            ],
+            "terms": [
+                {
+                    "id": "CWE-843",
+                    "kind": "weakness",
+                    "name": "Type Confusion",
+                    "text": "The product allocates or initializes a resource such as a pointer, object, or variable using one type, but it later accesses that resource using a type that is incompatible with the original type.",
+                    "url": "https://cwe.mitre.org/data/definitions/843.html"
+                }
+            ],
+            "title": "ConfusedTCP (CVE-2026-157840)",
+            "topic": "Security",
+            "url": "https://agus.red/ConfusedTCP",
+            "why": "A remote kernel type confusion that connects IPv4/IPv6 dual-stack design, ICMP handling and hash-based lookup in one story."
+        },
+        {
+            "category": "Crypto",
+            "level": "Senior",
+            "popularity": "Hacker News · 149 points; GitHub · 63 stars",
+            "practice": [
+                "Compute several digests of the published colliding PDF files on your own machine and compare which functions agree and which differ.",
+                "Read Joux's work on multicollisions in iterated hashes and explain why concatenation is weaker than it looks.",
+                "Implement a deliberately truncated toy hash of your own and observe how quickly birthday collisions appear as the output length changes.",
+                "Audit a project of your own for places that still use MD5 or SHA-1 and decide whether each one needs collision resistance."
+            ],
+            "questions": [
+                {
+                    "answer": "The function processes blocks in sequence, so equal internal states followed by equal blocks stay equal.",
+                    "question": "Why does appending the same suffix preserve the SHA-1 collision?"
+                },
+                {
+                    "answer": "The MD5 internal states still differ and must be driven together with a series of crafted blocks.",
+                    "question": "What work remains after the SHA part already collides?"
+                },
+                {
+                    "answer": "A live attack would still need a new chosen-prefix SHA-1 collision and room in the handshake for the shared suffix.",
+                    "question": "Why does this not immediately break TLS 1.0 and 1.1 sessions?"
+                },
+                {
+                    "answer": "Move to a modern hash such as SHA-256 or SHA-3 instead of counting on the combination.",
+                    "question": "What should a system that relies on combined legacy hashes do?"
+                }
+            ],
+            "source": "github.com/kpdyer (paper at kpdyer.com)",
+            "summary": "The author reports what they believe are the first pairs of files that collide under MD5 and SHA-1 at the same time, and under MD5 and SHA-0. Published SHA-1 collisions, including the SHAttered PDF documents, can be extended so they collide under MD5 too, while remaining valid PDFs. The repository also shows 1,024 distinct files sharing one MD5 digest and one SHA-0 digest.\n\nThe idea is to start from an existing block-aligned SHA collision and append identical data to both files, which keeps the SHA states equal. The MD5 states still differ, so a sequence of roughly fifty near-collision blocks removes that difference step by step, helped by a SAT solver and message modification techniques. The work runs on 16 CPU cores in seconds to minutes, far below the cluster-scale estimates for earlier chained constructions.\n\nThe result is relevant to the old MD5 plus SHA-1 combination used in TLS 1.0 and 1.1, but the author states it does not directly break live handshakes. This summary relies on the repository README.",
+            "tags": [
+                "hash collisions",
+                "MD5",
+                "SHA-1"
+            ],
+            "takeaways": [
+                "Concatenating two hashes adds much less security than the sum of their output sizes suggests.",
+                "Once two inputs share an internal state, appending identical data keeps them colliding.",
+                "An existing public collision can be reused as the starting point for a stronger one.",
+                "A clever construction can cut cost by many orders of magnitude without new hardware.",
+                "SAT solvers are a practical tool in hash cryptanalysis.",
+                "A collision between chosen files is not the same as a break of a live protocol.",
+                "The first-of-its-kind claim is the author's own and is hedged."
+            ],
+            "terms": [
+            ],
+            "title": "The First Collisions for MD5 + SHA-1 and MD5 + SHA-0",
+            "topic": "Security",
+            "url": "https://github.com/kpdyer/dualcoll",
+            "why": "It shows concretely why gluing two weak hash functions together does not produce a strong one."
+        },
+        {
+            "category": "Web",
+            "level": "Junior",
+            "popularity": "Hacker News · 156 points",
+            "practice": [
+                "Work through the access control labs in the PortSwigger Web Security Academy.",
+                "Explore an intentionally vulnerable API project such as OWASP crAPI running on your own machine and find where ownership checks are missing.",
+                "In a small web application you wrote, add two test users and write tests confirming that neither can read or change the other's records.",
+                "Read the OWASP API Security Top 10 entries on object-level and property-level authorization and map each finding in the post to one.",
+                "Write a short disclosure policy for a personal project, covering scope, contact and expected response times."
+            ],
+            "questions": [
+                {
+                    "answer": "A server returns or changes an object based on its identifier without checking that the logged-in user is entitled to it.",
+                    "question": "What is broken object-level authorization?"
+                },
+                {
+                    "answer": "No. They make guessing harder, but identifiers leak, and the server still has to verify ownership.",
+                    "question": "Would random identifiers alone have fixed the problem?"
+                },
+                {
+                    "answer": "If the server saves every field it receives, a user can set attributes such as roles that were never meant to be user-editable.",
+                    "question": "How can a profile update lead to privilege escalation?"
+                },
+                {
+                    "answer": "A vulnerability disclosure policy and a security contact file, along with clear terms on scope and rewards.",
+                    "question": "What did the company lack that would have helped the researcher?"
+                }
+            ],
+            "source": "pentester.ca (Kae)",
+            "summary": "The author reports widespread authorization failures in the parent portal API of Troomi, a company selling phones for children. The server checked that a caller was logged in but not that the requested account or device belonged to that caller, and identifiers were sequential and easy to predict.\n\nAccording to the post, this exposed other families' call logs, contacts and settings, allowed changes to other children's devices, and affected the catalog of apps pushed to phones. A profile update endpoint also accepted fields it should not have, leading to privilege escalation.\n\nReports sent in December 2025 led to a partial patch and talk of compensation that, by the author's account, never arrived. The author says the endpoints now appear to check ownership, that users were not notified, and published on December 29, 2026. These claims come from the author alone. Note that the company also said some testing had exceeded authorized limits.",
+            "tags": [
+                "API security",
+                "authorization",
+                "disclosure"
+            ],
+            "takeaways": [
+                "Authentication answers who you are, while authorization answers what you may touch, and both are required.",
+                "Every endpoint that takes an object identifier needs an ownership check on the server.",
+                "Predictable identifiers make a missing check far easier to abuse at scale, but random ones are no substitute for the check.",
+                "Update endpoints should accept only an explicit list of fields the user is allowed to change.",
+                "One flaw pattern repeated across an API usually points to missing central authorization.",
+                "A published disclosure policy and contact keep reports out of the spam folder.",
+                "Testing without clear written scope creates legal and trust risk, even with good intentions."
+            ],
+            "terms": [
+                {
+                    "id": "CAPEC-233",
+                    "kind": "pattern",
+                    "name": "Privilege Escalation",
+                    "text": "An adversary exploits a weakness enabling them to elevate their privilege and perform an action that they are not supposed to be authorized to perform.",
+                    "url": "https://capec.mitre.org/data/definitions/233.html"
+                }
+            ],
+            "title": "Troomi: \"Military-grade security\" for kids, zero-grade security in practice",
+            "topic": "Security",
+            "url": "https://pentester.ca/blog/troomi",
+            "why": "A clear real-world example of broken object-level authorization, plus a candid disclosure timeline."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Junior",
+            "popularity": "SANS ISC diary published December 29; no vote count seen",
+            "practice": [
+                "Set up a low-interaction honeypot on infrastructure you own, following your provider's rules, and group a week of requests by source and purpose.",
+                "Take web server logs from your own test server and write a short triage note classifying each suspicious entry as scan, check or attack.",
+                "Write a detection rule for your lab that flags a server process starting an unexpected shell, and test it with harmless activity.",
+                "Read the CISA Known Exploited Vulnerabilities entries for the ToolShell flaws and note what evidence of compromise is recommended.",
+                "Create a one-page response checklist for an exposed server covering patching, key rotation and hunting for leftover files."
+            ],
+            "questions": [
+                {
+                    "answer": "The decoded payloads only proved code execution and stopped, without installing a web shell or running destructive actions.",
+                    "question": "What separated scanning from exploitation in this analysis?"
+                },
+                {
+                    "answer": "An attacker who stole them could keep forging trusted data even after the server is patched.",
+                    "question": "Why are machine keys rotated after a ToolShell exposure?"
+                },
+                {
+                    "answer": "A callback to an external testing domain shows that code ran, which an inbound log alone cannot show.",
+                    "question": "Why watch outbound traffic from a SharePoint server?"
+                },
+                {
+                    "answer": "It rests on one honeypot, 32 days of data and one decoded sample per body size.",
+                    "question": "What limits the strength of the conclusion?"
+                }
+            ],
+            "source": "isc.sans.edu (Trevor Baumann, ISC intern)",
+            "summary": "The author examined 32 days of traffic on a SANS honeypot and found 519 requests aimed at SharePoint, including 51 attempts using the ToolShell chain from 2025 against on-premises servers. Many other requests were looking for a web shell left behind by earlier attacks.\n\nThe 51 attempts came from only four senders, and one known internet scanning service accounted for 42 of them. The author decoded one sample of each distinct body size without running anything. None planted a web shell or ran destructive actions; they only proved that code could run, through a callback or a marker file.\n\nThe conclusion is that most of this traffic was checking rather than exploiting, with the caveat that it covers one sensor and that a successful check can still put a server on someone's list. The diary also gives detection and hardening advice.",
+            "tags": [
+                "honeypot",
+                "SharePoint",
+                "log analysis"
+            ],
+            "takeaways": [
+                "An exploit request in your logs is not by itself proof of compromise.",
+                "Decode the request body before deciding how serious an alert is.",
+                "Out-of-band callbacks and marker strings suggest checking, while a dropped web shell suggests a real attack.",
+                "A few senders can produce most of the volume, so group by source before counting.",
+                "Requests for a known web shell name show that someone is hunting for already compromised servers.",
+                "Outbound connections from a server can confirm that a payload actually executed.",
+                "Patching is not enough after exposure, since machine keys should also be rotated.",
+                "Findings from a single sensor over one month should not be generalized."
+            ],
+            "terms": [
+                {
+                    "id": "T1505.003",
+                    "kind": "technique",
+                    "name": "Web Shell",
+                    "text": "Adversaries may backdoor web servers with web shells to establish persistent access to systems. A Web shell is a Web script that is placed on an openly accessible Web server to allow an adversary to access the Web server as a gateway into a network. A Web shell may provide a set of functions to execute or a command-line interface on the system that hosts the Web server.",
+                    "url": "https://attack.mitre.org/techniques/T1505/003"
+                }
+            ],
+            "title": "Scan or Attack? 51 ToolShell Requests Hit My Honeypot [Guest Diary]",
+            "topic": "Security",
+            "url": "https://isc.sans.edu/diary/Scan+or+Attack+51+ToolShell+Requests+Hit+My+Honeypot+Guest+Diary/33658/",
+            "why": "A beginner-friendly lesson in telling scanners from real attackers using your own log evidence."
+        }
+    ]
+}
