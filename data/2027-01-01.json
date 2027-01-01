@@ -1,0 +1,266 @@
+{
+    "date": "2027-01-01",
+    "generatedAt": "2027-01-01T11:38:45",
+    "items": [
+        {
+            "category": "Reverse",
+            "level": "Middle",
+            "popularity": "Hacker News · 20 points, just posted on January 1",
+            "practice": [
+                "Open a cheap electronic gadget you own, identify the main chip and flash memory from their markings, and read the matching datasheets.",
+                "Take firmware from an intentionally vulnerable embedded training image and list every domain, address and odd-looking encoded string in it.",
+                "Solve beginner reverse engineering challenges on a CTF platform where strings are hidden with XOR, and explain how you recognized the pattern.",
+                "Write a small harmless program with a delayed trigger, then work out in your own lab how an analyst could discover the trigger without waiting.",
+                "Watch the DNS queries of a device you own on your home network for a week and account for each destination."
+            ],
+            "questions": [
+                {
+                    "answer": "Its activity counter showed only about 9 of the required 20 days, and the hardware had no SIM slot or antenna to reach a network.",
+                    "question": "Why was no check-in expected from the toy itself?"
+                },
+                {
+                    "answer": "Its routines were run in an emulator with pretend SIM cards, networks, servers and messaging functions, so nothing reached the phone or the internet.",
+                    "question": "How did the author test the hidden program safely?"
+                },
+                {
+                    "answer": "Anyone could register it and answer the devices that call in, which would give them control over whatever the program accepts as orders.",
+                    "question": "Why does an unowned command domain matter?"
+                },
+                {
+                    "answer": "Only a manually chosen set of files from a third-party archive was examined, and their origin could not be verified, so the count says nothing about prevalence.",
+                    "question": "What weakens the claim about how widespread the program is?"
+                }
+            ],
+            "source": "aaddrick.com (Aaddrick Williams)",
+            "summary": "The author bought a children's toy phone to turn it into a home automation controller and first had its firmware checked for code that contacts outside servers. The firmware was dumped by altering a bundled game so that finishing a round copied the whole flash to the memory card, with each chunk verified by checksum. Analysis, done largely with an AI model, found server names hidden by a simple single-byte XOR.\n\nThe hidden routines were then run in a CPU emulator with fake SIM, network and server stand-ins. The program waits for 20 cumulative days of power-on time, then, if a SIM is present, checks in every 10 hours and can be ordered to send texts, fake incoming texts, place calls or switch servers. The toy has no SIM slot or antenna and showed no sign of having contacted anything, but the same program turned up in five phones from a public firmware archive.\n\nThe author also registered one of the unowned server domains and saw tens of thousands of lookups within the first day. Attribution to a particular company is tentative and unconfirmed.",
+            "tags": [
+                "firmware",
+                "emulation",
+                "supply chain"
+            ],
+            "takeaways": [
+                "A device with no obvious network path can still carry code written for one, because firmware is often reused across products.",
+                "Delayed activation based on accumulated power-on time means a short test of a new device can miss the behavior entirely.",
+                "Single-byte XOR hides strings from a casual search but falls quickly to systematic analysis.",
+                "Emulating only the routines of interest, with fake peripherals, lets you observe behavior without letting it touch a real network.",
+                "Emulation shows what code can do, not what it has done on real hardware.",
+                "An expired or never-registered server domain is a live risk, since whoever registers it could give orders to devices that call it.",
+                "DNS lookup counts are not device counts, because sampling, resolver behavior and scanners all distort them."
+            ],
+            "terms": [
+            ],
+            "title": "A toy phone sold on Amazon had a hidden program in it to check in and send texts",
+            "topic": "Security",
+            "url": "https://aaddrick.com/blog/a-toy-phone-that-knows-how-to-phone-home",
+            "why": "A complete, readable firmware investigation, from opening the case to emulating the hidden code, with honest limits on what was proven."
+        },
+        {
+            "category": "Blue Team",
+            "level": "Junior",
+            "popularity": "Hacker News · 1400 points; Lobsters · 24 points",
+            "practice": [
+                "Set up an isolated virtual machine with an intercepting proxy and record what a desktop application you use sends on first launch.",
+                "Create a throwaway repository with clearly fake secrets and check whether any tool you run over it transmits them.",
+                "Toggle one privacy setting in an application on your test machine and compare the traffic before and after.",
+                "Read the source of an open-source Electron app and trace where its telemetry opt-out is actually checked.",
+                "Write a short data-flow inventory for your own development machine, listing which tools can read your working directories."
+            ],
+            "questions": [
+                {
+                    "answer": "The front end has a separate diff pipeline that does not consult the analytics setting or the training setting.",
+                    "question": "Why did disabling local analytics not stop the upload, according to the author?"
+                },
+                {
+                    "answer": "They acted as canaries, so their appearance in captured traffic would show clearly that file contents had been sent.",
+                    "question": "What was the role of the fake secrets?"
+                },
+                {
+                    "answer": "It could not show server-side retention, access controls, or whether the data is used for training.",
+                    "question": "What could the testing not establish?"
+                },
+                {
+                    "answer": "Traffic capture showed what was sent, while reading the code explained why the settings did not prevent it.",
+                    "question": "Why were both static and dynamic analysis useful?"
+                }
+            ],
+            "source": "mooth.ai (Clark Holton)",
+            "summary": "The author reports that ChatGPT Desktop on macOS sends the plain text of uncommitted changes and untracked files to an analytics endpoint even with model training and local analytics switched off. This was tested in an isolated virtual machine against a synthetic Git repository seeded with fake secrets, with HTTPS traffic intercepted, and compared against the decompiled application bundles and the open-source Codex code.\n\nAccording to the post, even a plain greeting triggered an upload. The bundled runtime honors the analytics opt-out, but the Electron front end runs its own pipeline that only checks for Enterprise Zero Data Retention. It respects ignore rules but does no secret redaction, and workspace snapshots let later uploads include edits made outside the app.\n\nThe evidence is client-side only, covers one build on one platform, and shows nothing about what happens to the data on the server. The post mentions no vendor response, and the author's company sells security products.",
+            "tags": [
+                "privacy",
+                "traffic analysis",
+                "Electron"
+            ],
+            "takeaways": [
+                "A privacy toggle is a claim that can be tested by watching what actually leaves the machine.",
+                "One product can contain several components that each interpret the same opt-out differently.",
+                "Planting unique fake secrets makes any exposure easy to recognize without risking real credentials.",
+                "Ignore files keep listed paths out, but they are not secret detection.",
+                "A tool with access to a working directory may capture changes made by other programs.",
+                "Client-side capture proves that data was sent and accepted, not how it is stored or used.",
+                "When weighing a finding, note the tested version, the platform and the author's commercial interest."
+            ],
+            "terms": [
+            ],
+            "title": "ChatGPT Desktop uploads local code with training and analytics off",
+            "topic": "Security",
+            "url": "https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass",
+            "why": "A clear example of checking a privacy setting against what actually leaves the machine, using static and dynamic analysis together."
+        },
+        {
+            "category": "Malware",
+            "level": "Senior",
+            "popularity": "Published December 31 by Unit 42; no vote count seen",
+            "practice": [
+                "Deploy a harmless contract that stores a text value on a local test chain, then read its storage slots directly and relate them to the source.",
+                "Compile small contracts of your own and decompile the bytecode to see what information survives.",
+                "Draft a detection rule for contract read calls and evaluate it against traffic you generate from your own test application.",
+                "Break a repeating-key XOR on data you encrypted yourself, using only a known opening fragment.",
+                "Read the public documentation on how function selectors and contract storage layout are defined."
+            ],
+            "questions": [
+                {
+                    "answer": "There is no server or domain to seize, reads are free and blend into traffic to legitimate providers, and the operator can still update the value.",
+                    "question": "Why do attackers find smart contracts attractive for command and control?"
+                },
+                {
+                    "answer": "Every change is a signed, timestamped, permanent transaction that ties updates to wallets and reveals rotation history.",
+                    "question": "What does the defender gain from this design?"
+                },
+                {
+                    "answer": "Those hosts are shared with legitimate applications, so blanket blocking causes false positives.",
+                    "question": "Why is blocking public RPC hosts a poor defense?"
+                },
+                {
+                    "answer": "They built a stub with the guessed signature and checked that its selector matched the one in the contract.",
+                    "question": "How did the authors confirm their guess about an unknown write function's name?"
+                }
+            ],
+            "source": "unit42.paloaltonetworks.com (Sai Sathvik Ruppa, Chris Navarrete)",
+            "summary": "Unit 42 examines malware families that keep their command-and-control addresses in smart contracts on Polygon, BNB Smart Chain and Ethereum. Infected machines fetch the current value with free read-only calls through public RPC providers, while operators must publish signed, timestamped transactions to change it.\n\nStarting from a packet capture, the authors decoded the contract response, read storage slots directly to recover the admin wallet and live address, decompiled unverified bytecode to find the write function, and recovered a repeating XOR key from an encrypted payload using the expected start of a web address. Transaction history then exposed rotation timelines and related contracts. One link to a named actor rests on shared wallets and bytecode and remains an inference.\n\nThe article ends with hunting advice and vendor product coverage. Function selector matches are easy to evade, and blocking shared RPC hosts would also hit legitimate applications.",
+            "tags": [
+                "EtherHiding",
+                "C2",
+                "threat hunting"
+            ],
+            "takeaways": [
+                "A public blockchain used as a command channel is hard to take down but impossible to erase, which helps investigators.",
+                "Reads leave no on-chain trace, so detection of infected hosts has to happen on the network or at the provider.",
+                "Contract storage is public, so a hidden or missing getter does not keep a value secret.",
+                "The history of write transactions gives a timeline of infrastructure changes.",
+                "Known plaintext can break a repeating-key XOR even when the sample is too small for statistical tests.",
+                "Decompiler output and guessed function names are hypotheses until something independent confirms them.",
+                "Selector-based detections are cheap but brittle, and common names produce noise."
+            ],
+            "terms": [
+            ],
+            "title": "Smart Contracts, Smarter Malware: Unmasking On-Chain Command-and-Control Campaigns",
+            "topic": "Security",
+            "url": "https://unit42.paloaltonetworks.com/etherhiding-blockchain-c2-threat-hunting/",
+            "why": "Shows how a takedown-resistant command channel also leaves a permanent public record that defenders can mine."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Hacker News · 112 points; Lobsters · 3 points",
+            "practice": [
+                "In two virtual machines you own, set up an SSH certificate authority and log in with a short-lived certificate.",
+                "Confirm that an expired certificate is rejected and review what the server logs about it.",
+                "Audit the SSH keys on your own machines and record each key type, its age and where it is trusted.",
+                "Write a threat model comparing a key file, a hardware security key and a phone-held key.",
+                "Read the OpenSSH documentation on certificates and list which restrictions a certificate can carry."
+            ],
+            "questions": [
+                {
+                    "answer": "A stronger algorithm does not stop malware running as the user from copying the file.",
+                    "question": "Why not simply generate a post-quantum key file on the laptop?"
+                },
+                {
+                    "answer": "The ability to use the current certificate until it expires, but not the long-term key.",
+                    "question": "What does an attacker get from a compromised laptop in this design?"
+                },
+                {
+                    "answer": "A compromised laptop could describe a dangerous request as a harmless one, such as presenting a long-lived certificate as a commit signature.",
+                    "question": "Why does the phone decode the signing payload itself?"
+                },
+                {
+                    "answer": "The keys cannot be exported, so a lost phone can lock you out unless another key was enrolled.",
+                    "question": "What is the main availability risk?"
+                }
+            ],
+            "source": "gavin.carothers.name",
+            "summary": "Prompted by new US guidance to move away from classical curves, the author chose not to create a long-lived post-quantum key file on a laptop that runs third-party packages and build scripts. The alternative is an open-source SSH agent paired with an iPhone app, where long-term keys stay on the phone.\n\nEach day the laptop makes a temporary in-memory keypair and asks the phone to sign a 12-hour certificate, approved with Face ID. Servers trust the certificate authority through a single line in the authorized keys file. The phone decodes each request itself and does not rely on the laptop's description of what is being signed.\n\nLimits remain: a compromised laptop can use a valid certificate until it expires, losing the phone can lock you out, some servers and hosting services cannot yet use the post-quantum or certificate path, and one compatibility key is signed outside the secure hardware.",
+            "tags": [
+                "SSH",
+                "post-quantum",
+                "Secure Enclave"
+            ],
+            "takeaways": [
+                "A private key file can be silently copied by any compromised process running as your user.",
+                "Short-lived certificates turn a stolen credential into one that expires on its own.",
+                "Trusting a certificate authority avoids editing every server when a device is replaced.",
+                "The device that approves a signature should parse the request itself, not trust a label from the requester.",
+                "Non-exportable keys protect against theft but make a second independent backup key necessary.",
+                "Hardware isolation does not stop a compromised host from using credentials already issued to it.",
+                "Post-quantum adoption depends on what your servers and services support, not only your client."
+            ],
+            "terms": [
+            ],
+            "title": "Keeping SSH keys off my laptop",
+            "topic": "Security",
+            "url": "https://gavin.carothers.name/2026/12/31/keeping-ssh-keys-off-my-laptop/",
+            "why": "A practical design that combines hardware-held keys, short-lived SSH certificates and post-quantum algorithms, with a stated threat model."
+        },
+        {
+            "category": "Web",
+            "level": "Junior",
+            "popularity": "Lobsters · 10 points",
+            "practice": [
+                "Build a tiny web app on your own machine and set cookies with different attributes, then inspect in the browser which ones are stored and sent.",
+                "Try the secure and host name prefixes in your local app and observe when the browser refuses a cookie.",
+                "Set an expiry far in the future and check what date your browser actually records.",
+                "Compare how two HTTP client libraries handle unusual but harmless cookie names against your local server.",
+                "Read the SameSite and name prefix sections of RFC 10025 and summarize each rule in your own words."
+            ],
+            "questions": [
+                {
+                    "answer": "RFC 6265, published in 2011.",
+                    "question": "Which earlier document does RFC 10025 replace?"
+                },
+                {
+                    "answer": "They are capped at 400 days in the future.",
+                    "question": "What happens to very long cookie lifetimes?"
+                },
+                {
+                    "answer": "The separation of guidance for producers from guidance for consumers.",
+                    "question": "Which part of the new document does the author consider weakest?"
+                },
+                {
+                    "answer": "Cookie names are case sensitive, while attribute names are not.",
+                    "question": "Where does case matter in cookies?"
+                }
+            ],
+            "source": "daniel.haxx.se (Daniel Stenberg)",
+            "summary": "Daniel Stenberg introduces RFC 10025, which replaces the 2011 cookie specification, RFC 6265. He calls the changes manageable: updated terminology, clearer handling of stray whitespace, and separate guidance for those who send cookies and those who receive them, a split he objected to and considers the weakest part.\n\nFor developers, the notable points include SameSite, the security name prefixes for secure and host-bound cookies, a 400-day ceiling on expiry, no sending of nameless cookies, ASCII-only values and suggested length limits. Cookie names are case sensitive while attribute names are not, and tab characters remain a concern for interoperability.\n\nWork on a successor specification is already under way.",
+            "tags": [
+                "cookies",
+                "HTTP",
+                "standards"
+            ],
+            "takeaways": [
+                "The cookie specification has been refreshed as RFC 10025, replacing RFC 6265.",
+                "Cookie names are case sensitive, but attribute names such as HttpOnly are not.",
+                "Expiry is now capped at 400 days in the future.",
+                "Browsers and other clients may evict cookies early, so applications should not assume they persist.",
+                "Non-ASCII or binary data should be encoded before being stored in a cookie.",
+                "The name prefixes for secure and host-only cookies are now part of the specification.",
+                "Differences between what producers send and consumers accept are a natural place for interoperability bugs."
+            ],
+            "terms": [
+            ],
+            "title": "Cookies refreshed: RFC 10025",
+            "topic": "Security",
+            "url": "https://daniel.haxx.se/blog/2027/01/01/cookies-refreshed-rfc-10025/",
+            "why": "A short tour of what changed in the cookie specification, from the curl maintainer who took part in the review."
+        }
+    ]
+}
