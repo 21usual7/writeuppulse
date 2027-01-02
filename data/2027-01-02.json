@@ -1,0 +1,261 @@
+{
+    "date": "2027-01-02",
+    "generatedAt": "2027-01-02T10:08:36",
+    "items": [
+        {
+            "category": "Web",
+            "level": "Junior",
+            "popularity": "Hacker News · 1365 points; 641 GitHub stars",
+            "practice": [
+                "Use your browser's developer tools on a site you built yourself to list every third-party request and note which fields carry the page title or address.",
+                "Set up a test page with a self-written analytics pixel and see how a sensitive page title ends up in its request.",
+                "Look up the DNS records of subdomains on a domain you own and identify which are aliases to outside providers.",
+                "Add a restrictive content security policy to your own test site and observe which third-party requests get blocked.",
+                "Browse your own test page, then inspect your browser's local cache and match the stored entries to the requests you saw."
+            ],
+            "questions": [
+                {
+                    "answer": "It was a subdomain of the site's own domain that, per the author, pointed by DNS alias to the vendor's CDN.",
+                    "question": "Why did the beacon's hostname not reveal that a third party was involved?"
+                },
+                {
+                    "answer": "A chat title, conversation and account identifiers and fingerprint values were present; message body text was not.",
+                    "question": "What sensitive data did the author find, and what was absent?"
+                },
+                {
+                    "answer": "Only that the files are the same ones the author published, not how or where they were captured.",
+                    "question": "What do the published SHA-256 hashes establish?"
+                },
+                {
+                    "answer": "Detecting fake accounts and fraud; Anthropic says the titles were shared unintentionally and were not needed.",
+                    "question": "What did the vendor's role turn out to be according to Anthropic?"
+                }
+            ],
+            "source": "github.com/DavidBellamy",
+            "summary": "The author examined the on-disk HTTP cache of the Claude Desktop app on macOS and published two untouched cache entries with their hashes: a tracking-pixel beacon and the script behind it. The hostname looked first-party (a subdomain of anthropic.com), but according to the author it resolves to a CDN associated with the fraud-detection vendor Sift.\n\nThe author reports that the beacon carried a private chat's title, the conversation identifier, account and session identifiers, and dozens of browser and hardware fingerprint values. Message bodies were not in it. The evidence is narrow (two files, one platform), and hashes only show the files have not changed since publication.\n\nAnthropic has since published a support notice saying chat, project and artifact titles, and in limited cases location data, were sent to Sift by mistake, that full conversations were not, and that it is fixing this and working with Sift to delete the data.",
+            "tags": [
+                "privacy",
+                "browser-forensics",
+                "third-party-scripts"
+            ],
+            "takeaways": [
+                "A subdomain that looks first-party can be served by a third party through DNS aliasing.",
+                "Page titles are user content, and analytics or anti-fraud scripts often collect them by default.",
+                "A local HTTP cache can serve as after-the-fact evidence of what a client requested.",
+                "Publishing untouched files with hashes lets others check integrity, though it does not prove where the files came from.",
+                "Fraud-prevention scripts fingerprint browsers, so their data collection deserves the same review as advertising trackers.",
+                "A listed subprocessor says who may receive data, not which fields are actually sent.",
+                "Anyone sharing their own cache findings should remove session and account identifiers first."
+            ],
+            "terms": [
+            ],
+            "title": "Claude Sift Beacon Evidence",
+            "topic": "Security",
+            "url": "https://github.com/DavidBellamy/claude-sift-beacon-evidence",
+            "why": "A compact, checkable example of using a local browser cache to find out what a client actually sent to a third party."
+        },
+        {
+            "category": "Crypto",
+            "level": "Middle",
+            "popularity": "Hacker News · 102 points",
+            "practice": [
+                "Write down in prose how proof of work uses the nonce and extraNonce, then check your description against the Bitcoin developer documentation.",
+                "Build a toy proof-of-work experiment on your own computer with a very low difficulty and study how different search orders change which solution is found first.",
+                "Download public early-block headers and chart the gaps between timestamps to see what patterns you can and cannot support.",
+                "Take one claim from the article and list what observation would distinguish the two competing explanations."
+            ],
+            "questions": [
+                {
+                    "answer": "Finding all other valid nonces shows which ones the original miner passed over, which exposes its search order.",
+                    "question": "Why re-mine blocks whose solutions are already known?"
+                },
+                {
+                    "answer": "Restarts happen after a nearly fixed number of work units, but a fixed counter in the code would produce the same pattern.",
+                    "question": "What evidence suggests a memory leak, and why is it not conclusive?"
+                },
+                {
+                    "answer": "The revised model implies a hashrate well above the roughly 21.5 Mh/s measured for a PS3's available cores.",
+                    "question": "Why does the PS3 hypothesis no longer work on its own?"
+                },
+                {
+                    "answer": "No daily pattern suggests restarts were automated rather than done by a person.",
+                    "question": "Why is a time-of-day analysis of restarts useful?"
+                }
+            ],
+            "source": "bitslog.com",
+            "summary": "The author re-mined the early Bitcoin blocks attributed to the miner known as Patoshi (19,515 blocks at difficulty 1) and recorded every valid nonce, not just the published one. The extra solutions reveal how the search moved through the nonce space.\n\nThe data fits a custom miner with five workers, each scanning a fixed slice from the top down, a controller that paused for several minutes after each block, and restarts after roughly 13,000 work units regardless of worker count. That limit could be a memory leak or a hard-coded counter, and the author says the chain cannot separate the two.\n\nThe revised timing model implies a hashrate higher than a single PlayStation 3 could deliver, which weakens the PS3 hypothesis. The author stresses that nothing in the chain points to specific hardware and that this is not an attempt to identify anyone.",
+            "tags": [
+                "bitcoin",
+                "proof-of-work",
+                "data-archaeology"
+            ],
+            "takeaways": [
+                "Solutions that were not chosen can be as informative as the ones that were published.",
+                "The order in which a program searches leaves statistical traces in its output.",
+                "A restart budget that stays constant across thread counts points to a per-work-unit limit.",
+                "Two explanations that predict the same data cannot be separated by that data alone.",
+                "Hashrate estimates depend heavily on assumptions about when the machine was idle.",
+                "Revising a timing model can overturn an earlier hardware hypothesis.",
+                "Timing analysis can suggest automation without revealing who ran the system."
+            ],
+            "terms": [
+            ],
+            "title": "Satoshi’s miner, the PS3, and a 17-year-old memory leak",
+            "topic": "Security",
+            "url": "https://bitslog.com/2026/12/30/satoshis-miner-the-ps3-and-a-17-year-old-memory-leak/",
+            "why": "It shows how much about an unknown program can be inferred from nothing but its public output, with the uncertainties stated openly."
+        },
+        {
+            "category": "OSINT",
+            "level": "Junior",
+            "popularity": "Hacker News · 250 points",
+            "practice": [
+                "Download the article's published data files and recompute the headline percentages in a spreadsheet.",
+                "Change the 48-hour newness threshold to other values and see how sensitive the conclusion is.",
+                "Write a short list of alternative explanations for the pattern and what data would test each one.",
+                "Apply the same control-group method to a harmless public dataset, such as account ages among contributors to an open-source project before and after it got publicity, without profiling individuals.",
+                "Practice reading public transactions on a block explorer using a test network wallet of your own."
+            ],
+            "questions": [
+                {
+                    "answer": "Its first Polymarket trade occurred less than 48 hours before its first buy in the studied market.",
+                    "question": "How did the author define a brand-new account?"
+                },
+                {
+                    "answer": "Many later accounts were likely copying a publicized wallet, so they say little about advance knowledge.",
+                    "question": "Why did the viral post matter?"
+                },
+                {
+                    "answer": "A stricter definition of newness that excluded wallets funded long before their purchase.",
+                    "question": "What did the on-chain funding check add?"
+                },
+                {
+                    "answer": "Who placed the trades, why, or whether any of it was illegal insider trading.",
+                    "question": "What can the study not show?"
+                }
+            ],
+            "source": "Peter Vijeh (petervijeh.com)",
+            "summary": "The author asked whether newly created Polymarket accounts bet unusually heavily on an Iran strike before it happened. Using public Polymarket and blockchain data, they counted buyers whose first trade came less than 48 hours before their bet, and compared them with buyers on the opposite side and with an earlier contract that resolved without a strike.\n\nThere were 174 brand-new accounts, a third of the strike-side buyers against under 8 percent on the other side. Much of that surge followed a viral post about one suspicious wallet, so the author separated out the earlier period and re-checked wallet funding on-chain. A smaller group of 34 strictly new accounts still exceeded the control.\n\nThe author states that the data cannot identify who traded or prove insider trading, that samples are small and that only one event was studied. AI tools helped with collection, checks and drafting.",
+            "tags": [
+                "on-chain-analysis",
+                "prediction-markets",
+                "statistics"
+            ],
+            "takeaways": [
+                "A suspicious number means little without a baseline to compare it with.",
+                "Publicity creates copycats, so analysis should separate activity before and after a story goes viral.",
+                "Checking a platform's data against the blockchain catches dormant accounts that merely look new.",
+                "Newcomers often buy long shots anyway, which is why comparing the two sides alone can mislead.",
+                "A tiny p-value shows a difference is unlikely to be chance, not why it exists.",
+                "Publishing the underlying data files lets readers check the work.",
+                "Behavioral signals can justify further inquiry but do not establish identity or intent."
+            ],
+            "terms": [
+            ],
+            "title": "174 new Polymarket accounts bet 18.6x normal before the Iran strike",
+            "topic": "Security",
+            "url": "https://www.petervijeh.com/projects/iran-strike",
+            "why": "A clear model of an open-data investigation that uses a control group, a stricter second check and honest limits."
+        },
+        {
+            "category": "Reverse",
+            "level": "Senior",
+            "popularity": "Hacker News · 115 points",
+            "practice": [
+                "Read the exception-handling and delay-slot sections of a MIPS architecture manual and explain in your own words how trap-and-emulate works.",
+                "Write a comparison of the MIPS features NT relies on and what the R5900 offers, using public documentation.",
+                "Study the project's published source and trace how one device request travels from NT to the I/O processor.",
+                "Run a MIPS system in an emulator on your own machine and observe how an unsupported instruction is reported.",
+                "Disassemble a small program you compiled for MIPS and identify its delay slots."
+            ],
+            "questions": [
+                {
+                    "answer": "The instruction raises an exception, and an emulator saves CPU state, performs the operation and resumes.",
+                    "question": "How does the project run instructions the PS2 CPU lacks?"
+                },
+                {
+                    "answer": "The fixes patch specific locations in that binary, which differ between builds.",
+                    "question": "Why is only one NT kernel version supported?"
+                },
+                {
+                    "answer": "It runs the real USB, network, sound and storage drivers, and NT talks to it through a bridge.",
+                    "question": "What role does the secondary I/O processor play?"
+                },
+                {
+                    "answer": "A hardware bug affects short loops, and disabling prediction avoids it at a performance cost.",
+                    "question": "Why was branch prediction disabled?"
+                }
+            ],
+            "source": "rgsilva.com",
+            "summary": "The author got Windows NT 4.0 Workstation to install and run on a PlayStation 2, whose CPU is MIPS-derived but differs from what NT expects. A custom ARC firmware loaded on a jailbroken console lets Microsoft's unmodified setup and boot loaders run, while a custom HAL adapts the kernel to the machine.\n\nMissing CPU instructions are trapped and emulated in software, and places where the processor behaves differently are patched in memory for one specific kernel version. The console's secondary I/O processor runs the device drivers, with NT stub drivers forwarding requests to it over a DMA bridge.\n\nThe result has video, input, disk, networking and sound, and runs old software including a rebuilt DOOM. It is limited to one kernel version and tested on one console model, with slow disk I/O and imperfect audio.",
+            "tags": [
+                "binary-patching",
+                "mips",
+                "firmware"
+            ],
+            "takeaways": [
+                "Unsupported instructions can be emulated inside an exception handler while everything else runs natively.",
+                "Emulating an instruction on MIPS requires correct handling of branch delay slots.",
+                "Without source code, a kernel can still be adapted by patching it in memory, at the cost of being tied to one version.",
+                "Providing the firmware interface the original loaders expect avoids rewriting them.",
+                "Offloading device drivers to a coprocessor turns driver porting into a message-passing problem.",
+                "Hardware bugs may force global tradeoffs, such as disabling branch prediction and losing speed.",
+                "Same instruction-set family does not mean binary compatibility."
+            ],
+            "terms": [
+            ],
+            "title": "Running Windows NT 4.0 on a PlayStation 2",
+            "topic": "Security",
+            "url": "https://rgsilva.com/blog/ps2-nt/",
+            "why": "A dense tour of porting a closed-source kernel to hardware it was never built for, using firmware, emulation and binary patching."
+        },
+        {
+            "category": "Other",
+            "level": "Junior",
+            "popularity": "Hacker News · 32 points",
+            "practice": [
+                "Format a spare USB stick or a virtual disk image, add and delete your own files, then recover them with a free forensic tool.",
+                "Read a description of the FAT file system and find the boot sector, allocation table and directory in a hex view of your own test image.",
+                "Create a small file over a larger deleted one and look for the leftover bytes in the slack.",
+                "Try a beginner disk forensics challenge on a CTF platform.",
+                "Compare a full overwrite with a quick format on your own test image and note what remains recoverable."
+            ],
+            "questions": [
+                {
+                    "answer": "File-level copying skips unallocated space and slack, which is where the old data was.",
+                    "question": "Why image the disk sector by sector?"
+                },
+                {
+                    "answer": "The unused remainder of the last cluster given to a file, which may still contain earlier data.",
+                    "question": "What is file slack?"
+                },
+                {
+                    "answer": "It preserved the earlier boot sector, file allocation table and root directory, which pointed to previous files.",
+                    "question": "How did the reformatting snapshot help?"
+                }
+            ],
+            "source": "github.com/0ldStaph (FloppoScope)",
+            "summary": "The author imaged the first disk of the MS-DOS release of Prince of Persia from an Internet Archive copy, sector by sector, and used a browser-based analyzer to separate space belonging to files from space the file system considered free.\n\nThe free space held a 1989 letter from a freelance artist to the game's creator, Jordan Mechner, along with unused sprite art. Deleted directory entries, leftover bytes at the ends of files and a snapshot written by a Norton reformatting tool let the author reconstruct several layers of the disk's earlier use.\n\nAttributions such as whose workstation left certain traces are the author's inferences, and some production history relies on Mechner's published journals.",
+            "tags": [
+                "disk-forensics",
+                "data-recovery",
+                "retro-computing"
+            ],
+            "takeaways": [
+                "A sector-level image keeps data that copying files would lose.",
+                "Deleting a file usually removes its directory reference, not its contents.",
+                "Slack space at the end of a file can hold fragments of unrelated older data.",
+                "Reformatting tools may save a snapshot of the old file system that helps recovery.",
+                "Looking at unallocated space separately cuts noise from the files you already know about.",
+                "One disk can carry layers from different machines and years.",
+                "Who or what left a fragment is an inference that should be labeled as such."
+            ],
+            "terms": [
+            ],
+            "title": "A 1989 letter and unreleased EGA sprites, hidden in the unallocated sectors of a 1990 Prince of Persia floppy",
+            "topic": "Other",
+            "url": "https://github.com/0ldStaph/FloppoScope/blob/main/articles/prince-of-persia-1989/prince-of-persia-1990-floppy-1989-letter-art.md",
+            "why": "A friendly, story-driven introduction to disk forensics showing why deleted does not mean gone."
+        }
+    ]
+}
